@@ -2732,7 +2732,7 @@ export default function Home() {
                     position: "absolute",
                     top: "3.7%",
                     left: "2.1%",
-                    width: "11.98%",
+                    width: "15.63%",
                     aspectRatio: "1 / 1",
                     pointerEvents: "none",
                     display: "flex",
