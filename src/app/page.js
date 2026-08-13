@@ -2725,15 +2725,15 @@ export default function Home() {
                 </div>
               )}
 
-              {/* 5-Layer Audio-Reactive Neon Dokkaebi Sticker Overlay */}
+              {/* Render-matched Audio-Reactive Neon Dokkaebi Sticker Overlay */}
               {enableNeonDokkaebi && (
                 <div 
                   style={{
                     position: "absolute",
-                    top: "15px",
-                    left: "15px",
-                    width: "120px",
-                    height: "120px",
+                    top: "3.7%",
+                    left: "2.1%",
+                    width: "8.85%",
+                    aspectRatio: "1 / 1",
                     pointerEvents: "none",
                     display: "flex",
                     alignItems: "center",
@@ -2743,19 +2743,7 @@ export default function Home() {
                     zIndex: 10
                   }}
                 >
-                  {/* Layer 1: Ambient Glow Background */}
-                  <div 
-                    style={{
-                      position: "absolute",
-                      inset: "-8px",
-                      borderRadius: "50%",
-                      background: "radial-gradient(circle, rgba(161, 161, 170, 0.4) 0%, transparent 75%)",
-                      opacity: 0.3 + audioLevels.treble * 0.7,
-                      filter: "blur(8px)"
-                    }}
-                  />
-
-                  {/* Layer 2: Main Dokkaebi Image with dynamic drop-shadows & brightness */}
+                  {/* The WebM already contains the complete reactive sticker and aura. */}
                   <video
                     src="/dokkaebi_reactive_sticker.webm"
                     autoPlay
@@ -2767,40 +2755,9 @@ export default function Home() {
                     style={{
                       width: "100%",
                       height: "100%",
-                      objectFit: "cover",
-                      borderRadius: "50%",
-                      filter: `
-                        drop-shadow(0 0 ${5 + audioLevels.bass * 12}px rgba(161, 161, 170, ${0.4 + audioLevels.bass * 0.6}))
-                        drop-shadow(0 0 ${2 + audioLevels.mid * 8}px rgba(161, 161, 170, ${0.3 + audioLevels.mid * 0.7}))
-                        brightness(${1.0 + audioLevels.mid * 0.25})
-                      `,
-                      transition: "filter 0.05s ease-out"
+                      objectFit: "contain"
                     }}
                   />
-
-                  {/* Layer 3: Rotating Neon LP Ring */}
-                  <div 
-                    style={{
-                      position: "absolute",
-                      inset: "-4px",
-                      border: "2.5px solid transparent",
-                      borderRadius: "50%",
-                      backgroundImage: "linear-gradient(#05030a, #05030a), linear-gradient(to right, #a1a1aa, #a1a1aa)",
-                      backgroundOrigin: "border-box",
-                      backgroundClip: "content-box, border-box",
-                      animation: "spin 25s linear infinite",
-                      boxShadow: `0 0 ${3 + audioLevels.bass * 10}px #a1a1aa, inset 0 0 ${2 + audioLevels.mid * 5}px #a1a1aa`,
-                      opacity: 0.85
-                    }}
-                  />
-
-                  {/* CSS Spin Animation Injection */}
-                  <style dangerouslySetInnerHTML={{__html: `
-                    @keyframes spin {
-                      from { transform: rotate(0deg); }
-                      to { transform: rotate(360deg); }
-                    }
-                  `}} />
                 </div>
               )}
             </div>
