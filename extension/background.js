@@ -314,6 +314,29 @@ chrome.downloads.onChanged.addListener((delta) => {
 
     const [download] = await chrome.downloads.search({ id: delta.id });
     if (!download) throw new Error("완료된 Gemini 다운로드 정보를 찾지 못했습니다.");
+    if (download.filename) {
+      const localImportUrl = new URL("/api/gemini-music/download-import", job.importUrl).href;
+      const localResponse = await fetch(localImportUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Lofi-Job-Token": job.jobToken },
+        body: JSON.stringify({
+          trackNum: job.trackNum,
+          jobId: job.jobId,
+          jobToken: job.jobToken,
+          title: job.title,
+          prompt: job.prompt,
+          duration: Number(job.duration || job.expectedDuration || 180),
+          downloadPath: download.filename
+        })
+      });
+      const localResult = await localResponse.json().catch(() => ({}));
+      if (localResponse.ok && localResult.success) {
+        await setActiveJob({ ...job, status: "complete", imported: true, track: localResult.track, updatedAt: Date.now() });
+        await sendToSite({ type: "IMPORT_COMPLETE", trackNum: job.trackNum, jobId: job.jobId, track: localResult.track });
+        await sendToSite({ type: "JOB_STATUS", trackNum: job.trackNum, jobId: job.jobId, status: "complete", message: `${localResult.track.name} 자동 삽입이 완료되었습니다.`, error: "" });
+        return;
+      }
+    }
     const mediaUrl = download.finalUrl || download.url;
     if (!validGeminiMediaUrl(mediaUrl)) {
       throw new Error("다운로드는 완료됐지만 Gemini의 최종 음악 주소를 읽지 못했습니다. 다운로드된 파일을 해당 트랙의 ‘파일 꽂기’로 넣어 주세요.");
