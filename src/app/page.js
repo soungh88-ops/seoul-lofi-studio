@@ -1507,6 +1507,17 @@ export default function Home() {
   const handleGenerateSEO = async () => {
     setIsLoadingMetadata(true);
     try {
+      const trackResponse = await fetch(`/api/audio-save?t=${Date.now()}`, { cache: "no-store" });
+      const trackResult = await trackResponse.json();
+      if (!trackResponse.ok || !trackResult.success) {
+        throw new Error("현재 트랙의 실제 재생시간을 읽지 못했습니다.");
+      }
+      const currentTracks = Object.fromEntries(Object.entries(trackResult.tracks || {}).map(([trackNum, track]) => [
+        trackNum,
+        { ...track, data: track.url }
+      ]));
+      setCustomAudioTracks(currentTracks);
+
       const res = await fetch("/api/metadata", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1532,19 +1543,22 @@ export default function Home() {
         fullDesc += "📌 [Tracklist Chapters]\n";
 
         let cumulativeSeconds = 0;
-        sample20Tracks.slice(0, 20).forEach((trackItem, i) => {
-          const trackNum = i + 1;
-          const customTrack = customAudioTracks[trackNum];
-          const actualDuration = (customTrack && customTrack.duration) ? Math.round(customTrack.duration) : (trackDurationMinutes * 60);
+        const insertedTracks = Object.keys(currentTracks)
+          .map(Number)
+          .filter((trackNum) => Number.isInteger(trackNum) && currentTracks[trackNum]?.data)
+          .sort((a, b) => a - b);
+
+        insertedTracks.forEach((trackNum) => {
+          const customTrack = currentTracks[trackNum];
+          const actualDuration = Math.round(Number(customTrack.duration) || 0);
 
           const mins = Math.floor(cumulativeSeconds / 60);
           const secs = cumulativeSeconds % 60;
           const timestamp = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 
-          const generatedTrack = musicPrompts.find((prompt) => prompt.trackNumber === trackNum || prompt.id === trackNum);
           const lockedJob = geminiMusicProject?.jobs?.[String(trackNum)];
-          const translatedTitle = lockedJob?.title || generatedTrack?.titleEn || trackItem.titleEn;
-          const pureEnglishTitle = `Track ${String(trackNum).padStart(2, "0")}: ${stripTrackPrefix(translatedTitle || "Korean Lofi Reverie")}`;
+          const translatedTitle = lockedJob?.title || customTrack.title;
+          const pureEnglishTitle = `Track ${String(trackNum).padStart(2, "0")}: ${stripTrackPrefix(translatedTitle)}`;
           fullDesc += `${timestamp} ${pureEnglishTitle}\n`;
 
           cumulativeSeconds += actualDuration;
