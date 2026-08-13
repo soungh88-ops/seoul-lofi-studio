@@ -79,23 +79,52 @@
     }
   }
 
+  function musicToolActive() {
+    const input = composer();
+    if (!input) return false;
+    let region = input;
+    for (let depth = 0; depth < 6 && region?.parentElement; depth += 1) {
+      region = region.parentElement;
+      const marker = [...region.querySelectorAll("button, [role='button'], [aria-pressed], [data-state]")]
+        .filter(visible)
+        .find((element) => {
+          const label = labelOf(element);
+          return label === "음악" || label === "music" || label.includes("음악 삭제") || label.includes("remove music");
+        });
+      if (marker) return true;
+    }
+    return interactiveElements().some((element) => {
+      const label = labelOf(element);
+      const selected = element.getAttribute("aria-pressed") === "true" ||
+        element.getAttribute("aria-selected") === "true" ||
+        ["active", "checked", "on"].includes(element.getAttribute("data-state"));
+      return selected && (label.includes("음악") || label.includes("music"));
+    });
+  }
+
   async function selectMusicTool() {
     await status("selecting_music", "Gemini 음악 만들기 도구를 확인하고 있습니다.");
-    const musicLabels = ["음악 만들기", "음악 생성", "create music", "generate music", "music"];
+    if (musicToolActive()) return;
+    const musicLabels = ["음악 만들기", "음악 생성", "create music", "generate music"];
     let musicButton = findInteractive(musicLabels, { exact: true }) || findInteractive(musicLabels);
     if (!musicButton) {
       const toolsButton = findInteractive(["도구", "tools", "만들기", "create"]);
       if (toolsButton) {
         clickElement(toolsButton);
         await sleep(900);
-        musicButton = findInteractive(musicLabels, { exact: true }) || findInteractive(musicLabels);
+        musicButton = findInteractive([...musicLabels, "음악", "music"], { exact: true }) || findInteractive(musicLabels);
       }
     }
     if (!musicButton) {
       throw new Error("이 Gemini 계정에서 ‘음악 만들기’ 도구를 찾지 못했습니다. 계정·지역·요금제에서 음악 기능이 보이는지 확인해 주세요.");
     }
     clickElement(musicButton);
-    await sleep(1000);
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < 8000) {
+      if (musicToolActive()) return;
+      await sleep(300);
+    }
+    throw new Error("‘음악 만들기’ 도구를 눌렀지만 음악 모드가 활성화되지 않았습니다. 일반 채팅으로는 프롬프트를 보내지 않았습니다.");
   }
 
   function replaceComposerText(input, text) {
@@ -117,15 +146,23 @@
   }
 
   async function sendPrompt(input, prompt) {
+    if (!musicToolActive()) throw new Error("음악 모드가 꺼져 있어 프롬프트 전송을 중단했습니다.");
     replaceComposerText(input, prompt);
     await sleep(500);
     const sendButton = findInteractive(["보내기", "send message", "send"]);
     if (sendButton && !sendButton.disabled) {
       clickElement(sendButton);
-      return;
+    } else {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", code: "Enter", bubbles: true }));
     }
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true }));
-    input.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", code: "Enter", bubbles: true }));
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < 8000) {
+      const remainingText = String(composer()?.textContent || composer()?.value || "").trim();
+      if (!remainingText || generatingNow()) return;
+      await sleep(300);
+    }
+    throw new Error("음악 프롬프트가 입력창에만 남고 전송되지 않았습니다. 일반 답변 생성을 막기 위해 작업을 중단했습니다.");
   }
 
   function mediaCandidates() {
