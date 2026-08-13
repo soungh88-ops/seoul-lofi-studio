@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>서울 로파이 음악 브리지</title>
+    <style>
+      body { width: 330px; margin: 0; padding: 18px; color: #f8fafc; background: #0b1020; font: 13px/1.5 system-ui, sans-serif; }
+      h1 { margin: 0 0 6px; font-size: 17px; }
+      p { margin: 6px 0; color: #cbd5e1; }
+      .card { margin: 14px 0; padding: 12px; border: 1px solid #334155; border-radius: 10px; background: #111827; }
+      .status { font-weight: 800; color: #5eead4; }
+      button { width: 100%; margin-top: 8px; padding: 9px; border: 0; border-radius: 8px; cursor: pointer; font-weight: 800; }
+      #open { background: #22d3ee; color: #082f49; }
+      #clean { background: #334155; color: #f8fafc; }
+      small { color: #94a3b8; }
+    </style>
+  </head>
+  <body>
+    <h1>🎵 Gemini 음악 브리지</h1>
+    <p>로파이 사이트의 트랙 번호와 파일명을 고정해 Gemini 결과를 가져옵니다.</p>
+    <div class="card">
+      <div id="status" class="status">연결 확인 중…</div>
+      <div id="job"><small>진행 작업 없음</small></div>
+    </div>
+    <button id="open">Gemini 열기 / 로그인</button>
+    <button id="clean">기록된 작업 음악 다운로드 정리</button>
+    <script src="popup.js"></script>
+  </body>
+</html>

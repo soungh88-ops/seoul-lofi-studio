@@ -12,6 +12,55 @@ import {
   getQualityChecklist
 } from "../utils/lofi-strategy-engine";
 
+const LYRIA3_MUSIC_PROMPTS = [
+  "Midnight Donggung Palace Prelude, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 가야금 & 자정 빗소리, Slow Tempo (75 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Eastern Palace Veranda Haegeum Melody, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 해금 & 피아노, Slow Tempo (74 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Midnight Daegeum Sleep Wave, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 대금 & 솔페지오 주파수, Slow Tempo (73 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Mystic Royal Palace Night Box, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 태평소 & 힐링 오르골, Slow Tempo (71 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Milky Way 25-String Gayageum, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 25현 가야금, Slow Tempo (70 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Stone Wall Wind Danso Serenade, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 단소 & 은은한 바람소리, Slow Tempo (69 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Analog Attic LP Haegeum Jazz, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 해금 & 재즈 피아노, Slow Tempo (68 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Moonlit Lotus Pond Ripples, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 아쟁 & 풀벌레 소리, Slow Tempo (67 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Silk Lantern Warm Tea Cup, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 가야금 & 찻잔 소리, Slow Tempo (66 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Crown Prince Midnight Stroll, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 피리 & 잔잔한 첼로, Slow Tempo (65 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Jasigung Silk Bed Sleep Resonance, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 생황 & 델타파 주파수, Slow Tempo (64 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Gyeongbokgung Garden Dew Drops, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 양금 & 물방울 소리, Slow Tempo (63 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Seochon Alley Midnight Rain, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 가야금 & 빗소리, Slow Tempo (62 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Changgyeonggung Greenhouse Moon, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 해금 & 어쿠스틱 기타, Slow Tempo (61 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Sugyeongjae Courtyard Serenade, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 25현 가야금, Slow Tempo (60 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Midnight Deep Sleep Healing, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 대금 & 432Hz 힐링파, Slow Tempo (59 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Cozy Hanok Guardian Legend, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 거문고 & 피아노, Slow Tempo (58 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Dawn Dew Royal Pavilion, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 단소 & 밤 바람소리, Slow Tempo (57 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Donggung Midnight Rain Finale, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 풀 앙상블 & 밤 빗소리, Slow Tempo (56 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
+  "Royal Bedchamber Nocturne Serenade, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 가야금 & 첼로 듀엣, Slow Tempo (55 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music"
+];
+
+const GEMINI_STATUS_LABELS = {
+  queued: "대기 중",
+  opening_gemini: "Gemini 여는 중",
+  waiting_login: "로그인 대기",
+  selecting_music: "음악 도구 확인 중",
+  generating: "음악 생성 중",
+  checking: "파일 검사 중",
+  importing: "파일명 변경·삽입 중",
+  complete: "완료",
+  error: "오류"
+};
+
+function stripTrackPrefix(title) {
+  return String(title || "Untitled").replace(/^\s*(?:track|트랙)\s*0*\d+\s*[:_\-–—]?\s*/i, "").trim();
+}
+
+function targetMusicFileName(trackNum, title, extension = "mp3") {
+  const safeTitle = stripTrackPrefix(title)
+    .normalize("NFKC")
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ")
+    .trim()
+    .replace(/\s+/g, "_")
+    .slice(0, 80) || "Untitled";
+  return `Track_${String(trackNum).padStart(2, "0")}_${safeTitle}.${extension}`;
+}
+
 export default function Home() {
   const [mounted, setMounted] = useState(false);
 
@@ -520,6 +569,11 @@ export default function Home() {
   };
 
   const [customAudioTracks, setCustomAudioTracks] = useState({}); // { 1: { name, data }, 2: ... }
+  const [geminiBridgeConnected, setGeminiBridgeConnected] = useState(false);
+  const [geminiBridgeVersion, setGeminiBridgeVersion] = useState("");
+  const [geminiMusicProject, setGeminiMusicProject] = useState(null);
+  const [geminiNotice, setGeminiNotice] = useState("");
+  const geminiJobSecretsRef = useRef({});
   const thumbnailFileInputRef = useRef(null);
 
   // IndexedDB Persistence for 20 Audio Tracks
@@ -564,74 +618,174 @@ export default function Home() {
   };
 
   const getAudioDuration = (file) => {
-    return new Promise((resolve) => {
-      if (typeof window === "undefined") return resolve(180);
+    return new Promise((resolve, reject) => {
+      if (typeof window === "undefined") return reject(new Error("브라우저에서만 음악을 검사할 수 있습니다."));
       const audio = new Audio();
       const url = URL.createObjectURL(file);
+      const timeout = setTimeout(() => {
+        URL.revokeObjectURL(url);
+        reject(new Error("음악 재생 정보를 읽는 시간이 초과되었습니다."));
+      }, 15000);
       audio.src = url;
       audio.onloadedmetadata = () => {
-        const dur = Math.round(audio.duration) || 180;
+        clearTimeout(timeout);
+        const dur = Math.round(audio.duration);
         URL.revokeObjectURL(url);
+        if (!Number.isFinite(dur) || dur < 5 || dur > 1200) {
+          reject(new Error("음악 재생 시간이 비정상입니다."));
+          return;
+        }
         resolve(dur);
       };
       audio.onerror = () => {
+        clearTimeout(timeout);
         URL.revokeObjectURL(url);
-        resolve(180);
+        reject(new Error("이 파일은 정상적인 음악으로 재생할 수 없습니다."));
       };
     });
   };
 
+  const readFileAsDataUrl = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("음악 파일을 읽지 못했습니다."));
+    reader.readAsDataURL(file);
+  });
+
   useEffect(() => {
-    fetch("/api/audio-save")
-      .then(res => res.json())
-      .then(data => {
-        if (data.success && data.tracks && Object.keys(data.tracks).length > 0) {
-          const restored = {};
-          Object.keys(data.tracks).forEach(key => {
-            restored[key] = {
-              name: data.tracks[key].name,
-              data: data.tracks[key].url,
-              duration: data.tracks[key].duration || 180
-            };
-          });
-          setCustomAudioTracks(restored);
-        }
+    fetch("/api/audio-save", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((data) => {
+        if (!data.success) return;
+        const restored = {};
+        Object.keys(data.tracks || {}).forEach((key) => {
+          restored[key] = {
+            ...data.tracks[key],
+            name: data.tracks[key].name,
+            data: data.tracks[key].url,
+            duration: data.tracks[key].duration || 0
+          };
+        });
+        setCustomAudioTracks(restored);
       })
       .catch(err => console.warn("Failed to load saved audio from disk:", err));
+    fetch("/api/gemini-music/project", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((data) => { if (data.success) setGeminiMusicProject(data.project); })
+      .catch((error) => console.warn("Failed to load Gemini music project:", error));
   }, []);
 
-  const handleSingleTrackUpload = async (trackNum, file) => {
-    if (!file) return;
-    const duration = await getAudioDuration(file);
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const base64Data = e.target.result;
-      const trackObj = {
-        name: file.name,
-        data: base64Data,
-        duration: duration
-      };
-      setCustomAudioTracks(prev => ({
-        ...prev,
-        [trackNum]: trackObj
-      }));
-
+  useEffect(() => {
+    const updateServerStatus = async (payload) => {
+      const jobToken = geminiJobSecretsRef.current[payload.jobId];
+      if (!jobToken) return;
       try {
-        await fetch("/api/audio-save", {
+        await fetch("/api/gemini-music/project", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            trackNum,
-            name: file.name,
-            base64Data,
-            duration
+            action: "status",
+            trackNum: payload.trackNum,
+            jobId: payload.jobId,
+            jobToken,
+            status: payload.status,
+            error: payload.error || ""
           })
         });
-      } catch (err) {
-        console.warn("Disk save failed:", err);
+      } catch (error) {
+        console.warn("Failed to persist Gemini job status:", error);
       }
     };
-    reader.readAsDataURL(file);
+
+    const handleExtensionMessage = (event) => {
+      if (event.source !== window || event.data?.source !== "seoul-lofi-gemini-extension") return;
+      const payload = event.data;
+      if (payload.type === "CONTENT_BRIDGE_LOADED") {
+        window.postMessage({ source: "seoul-lofi-studio", type: "PING" }, window.location.origin);
+      }
+      if (payload.type === "BRIDGE_READY") {
+        setGeminiBridgeConnected(Boolean(payload.response?.success));
+        setGeminiBridgeVersion(payload.response?.version || "");
+        const activeJob = payload.response?.activeJob;
+        if (activeJob?.jobId && activeJob?.jobToken) {
+          geminiJobSecretsRef.current[activeJob.jobId] = activeJob.jobToken;
+        }
+      }
+      if (payload.type === "BRIDGE_ERROR") {
+        setGeminiNotice(`확장 프로그램 오류: ${payload.error}`);
+      }
+      if (payload.type === "JOB_STATUS") {
+        setGeminiMusicProject((previous) => previous ? {
+          ...previous,
+          jobs: {
+            ...(previous.jobs || {}),
+            [String(payload.trackNum)]: {
+              ...(previous.jobs?.[String(payload.trackNum)] || {}),
+              trackNum: payload.trackNum,
+              jobId: payload.jobId,
+              status: payload.status,
+              error: payload.error || "",
+              updatedAt: new Date().toISOString()
+            }
+          }
+        } : previous);
+        setGeminiNotice(payload.message || "");
+        updateServerStatus(payload);
+      }
+      if (payload.type === "IMPORT_COMPLETE") {
+        const track = payload.track;
+        setCustomAudioTracks((previous) => ({
+          ...previous,
+          [String(payload.trackNum)]: { ...track, data: track.url }
+        }));
+        setGeminiMusicProject((previous) => previous ? {
+          ...previous,
+          jobs: {
+            ...(previous.jobs || {}),
+            [String(payload.trackNum)]: {
+              ...(previous.jobs?.[String(payload.trackNum)] || {}),
+              status: "complete",
+              fileName: track.name,
+              url: track.url,
+              error: ""
+            }
+          }
+        } : previous);
+        setGeminiNotice(`✅ ${track.name} 파일을 트랙 ${String(payload.trackNum).padStart(2, "0")}에 정확히 넣었습니다.`);
+      }
+      if (payload.type === "DOWNLOADS_CLEANED" && payload.response?.success) {
+        setGeminiNotice(`이전 작업의 다운로드 음악 ${payload.response.removed}개를 정리했습니다.`);
+      }
+    };
+
+    window.addEventListener("message", handleExtensionMessage);
+    window.postMessage({ source: "seoul-lofi-studio", type: "PING" }, window.location.origin);
+    return () => window.removeEventListener("message", handleExtensionMessage);
+  }, []);
+
+  const handleSingleTrackUpload = async (trackNum, file, title, prompt, { silent = false } = {}) => {
+    if (!file) return false;
+    try {
+      if (file.size < 32 * 1024) throw new Error("파일이 너무 작아 손상된 음악일 가능성이 있습니다.");
+      const duration = await getAudioDuration(file);
+      const base64Data = await readFileAsDataUrl(file);
+      const response = await fetch("/api/audio-save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trackNum, name: file.name, base64Data, duration, title, prompt })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "음악 저장에 실패했습니다.");
+      setCustomAudioTracks((previous) => ({
+        ...previous,
+        [String(trackNum)]: { ...result.track, data: result.track.url }
+      }));
+      if (!silent) setGeminiNotice(`✅ 실제 파일명을 ${result.track.name}(으)로 바꾸고 트랙 ${String(trackNum).padStart(2, "0")}에 넣었습니다.`);
+      return true;
+    } catch (error) {
+      if (!silent) alert(`⚠️ 트랙 ${String(trackNum).padStart(2, "0")} 파일 오류: ${error.message}`);
+      return false;
+    }
   };
 
   const handleRemoveTrack = async (trackNum) => {
@@ -660,60 +814,128 @@ export default function Home() {
     }
   };
 
-  const handleAudioFilesUpload = (filesList) => {
+  const handleAudioFilesUpload = async (filesList) => {
     if (!filesList || filesList.length === 0) return;
     const files = Array.from(filesList);
-    let matchedCount = 0;
+    let recognizedCount = 0;
+    let savedCount = 0;
+    for (const file of files) {
+      const numMatch = file.name.match(/(?:^|[\s_#-])(?:track|트랙)?[\s_-]*0*([1-9]|1[0-9]|20)(?=[\s_.-]|$)/i);
+      const targetSlot = numMatch ? Number.parseInt(numMatch[1], 10) : null;
+      if (!targetSlot) continue;
+      recognizedCount += 1;
+      const sampleTrack = sample20Tracks[targetSlot - 1];
+      const prompt = LYRIA3_MUSIC_PROMPTS[targetSlot - 1];
+      if (await handleSingleTrackUpload(targetSlot, file, sampleTrack.titleEn, prompt, { silent: true })) savedCount += 1;
+    }
 
-    files.forEach(async (file) => {
-      const numMatch = file.name.match(/(?:track|트랙|_|-|\b|#)0*([1-9]|1[0-9]|20)(?:\D|$)/i);
-      let targetSlot = null;
-      if (numMatch) {
-        targetSlot = parseInt(numMatch[1], 10);
-      }
-
-      if (targetSlot && targetSlot >= 1 && targetSlot <= 20) {
-        matchedCount++;
-        const slot = targetSlot;
-        const duration = await getAudioDuration(file);
-        const reader = new FileReader();
-        reader.onload = async (e) => {
-          const base64Data = e.target.result;
-          const trackObj = {
-            name: file.name,
-            data: base64Data,
-            duration: duration
-          };
-          setCustomAudioTracks(prev => ({
-            ...prev,
-            [slot]: trackObj
-          }));
-
-          try {
-            await fetch("/api/audio-save", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                trackNum: slot,
-                name: file.name,
-                base64Data,
-                duration
-              })
-            });
-          } catch (err) {
-            console.warn("Batch disk save failed:", err);
-          }
-        };
-        reader.readAsDataURL(file);
-      }
-    });
-
-    if (matchedCount === files.length) {
-      alert(`🟢 총 ${files.length}개 파일의 트랙 번호(01~20)를 인식하여 하드디스크에 실물 파일로 영구 저장했습니다!`);
-    } else if (matchedCount === 0) {
+    if (savedCount === files.length) {
+      alert(`🟢 ${savedCount}개 파일을 검사하고 실제 이름을 Track_01_곡제목 형식으로 바꿔 정확한 슬롯에 저장했습니다.`);
+    } else if (recognizedCount === 0) {
       alert(`⚠️ 올리신 ${files.length}개 파일 중 트랙 번호(01~20)가 있는 파일이 없어 자동 정렬되지 않았습니다.\n* 개별 [📂 파일 꽂기] 버튼으로 수동 첨부하실 수 있습니다.`);
     } else {
-      alert(`🟢 총 ${files.length}개 중 ${matchedCount}개는 지정 트랙 슬롯에 정렬되어 하드디스크 영구 저장되었고, 트랙 번호가 없는 ${files.length - matchedCount}개 파일은 제외되었습니다.`);
+      alert(`총 ${files.length}개 중 번호 인식 ${recognizedCount}개, 검사·저장 성공 ${savedCount}개입니다. 실패 파일은 해당 트랙에서 다시 넣어 주세요.`);
+    }
+  };
+
+  const handleStartGeminiMusic = async (trackNum, title) => {
+    if (!geminiBridgeConnected) {
+      alert("Gemini 음악 브리지 확장 프로그램이 연결되지 않았습니다. 확장 프로그램을 설치하거나 다시 로드해 주세요.");
+      return;
+    }
+    let activeProject = geminiMusicProject;
+    if (!activeProject?.id) {
+      const projectResponse = await fetch("/api/gemini-music/project", { cache: "no-store" });
+      const projectResult = await projectResponse.json();
+      if (!projectResponse.ok || !projectResult.success) {
+        alert(projectResult.error || "음악 작업 정보를 불러오지 못했습니다.");
+        return;
+      }
+      activeProject = projectResult.project;
+      setGeminiMusicProject(activeProject);
+    }
+    const existing = activeProject.jobs?.[String(trackNum)];
+    const lockedTitle = existing?.title || title;
+    const lockedPrompt = existing?.prompt || LYRIA3_MUSIC_PROMPTS[trackNum - 1];
+    const jobId = crypto.randomUUID();
+    const jobToken = `${crypto.randomUUID()}${crypto.randomUUID()}`;
+    const targetFileName = targetMusicFileName(trackNum, lockedTitle);
+    try {
+      const response = await fetch("/api/gemini-music/project", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reserve",
+          trackNum,
+          jobId,
+          jobToken,
+          title: lockedTitle,
+          prompt: lockedPrompt,
+          targetFileName
+        })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "트랙 작업을 잠그지 못했습니다.");
+
+      geminiJobSecretsRef.current[jobId] = jobToken;
+      const lockedJob = { ...result.job, title: lockedTitle, prompt: lockedPrompt, targetFileName, locked: true };
+      setGeminiMusicProject((previous) => ({
+        ...(previous || {}),
+        jobs: { ...(previous?.jobs || {}), [String(trackNum)]: lockedJob }
+      }));
+      setGeminiNotice(`트랙 ${String(trackNum).padStart(2, "0")} 제목과 프롬프트를 잠갔습니다. Gemini를 여는 중입니다.`);
+      window.postMessage({
+        source: "seoul-lofi-studio",
+        type: "START_MUSIC_JOB",
+        job: {
+          projectId: activeProject.id,
+          trackNum,
+          jobId,
+          jobToken,
+          title: lockedTitle,
+          prompt: lockedPrompt,
+          targetFileName,
+          expectedDuration: trackDurationMinutes * 60,
+          importUrl: `${window.location.origin}/api/gemini-music/import`
+        }
+      }, window.location.origin);
+    } catch (error) {
+      alert(`Gemini 음악 작업을 시작하지 못했습니다: ${error.message}`);
+    }
+  };
+
+  const handleRecheckGeminiMusic = () => {
+    if (!geminiBridgeConnected) return;
+    window.postMessage({ source: "seoul-lofi-studio", type: "RECHECK_MUSIC_JOB" }, window.location.origin);
+    setGeminiNotice("현재 Gemini 화면에서 완성된 음악을 다시 검사하고 있습니다.");
+  };
+
+  const handleResetMusicProject = async () => {
+    const trackCount = Object.keys(customAudioTracks).length;
+    const sizeMb = ((geminiMusicProject?.totalBytes || 0) / 1024 / 1024).toFixed(1);
+    if (!confirm(`이전 작업 음악 ${trackCount}곡(${sizeMb}MB)을 정리하고 새 작업을 시작할까요?\n\n최종 발행 영상은 삭제하지 않습니다.`)) return;
+    try {
+      const response = await fetch("/api/gemini-music/project", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset" })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "이전 작업을 정리하지 못했습니다.");
+      if (audioPlayerRef.current) {
+        audioPlayerRef.current.pause();
+        audioPlayerRef.current.src = "";
+      }
+      setActiveTrackIndex(null);
+      setCustomAudioTracks({});
+      setGeminiMusicProject(result.project);
+      setEditedTrackKoPrompts({});
+      setMusicPrompts([]);
+      if (window.indexedDB) window.indexedDB.deleteDatabase(DB_NAME);
+      window.postMessage({ source: "seoul-lofi-studio", type: "CLEANUP_DOWNLOADS" }, window.location.origin);
+      setGeminiNotice("이전 작업 음악을 정리했습니다. 최종 영상은 그대로 보관했습니다.");
+    } catch (error) {
+      alert(`작업 정리 실패: ${error.message}`);
     }
   };
 
@@ -2681,6 +2903,42 @@ export default function Home() {
               </div>
             </div>
 
+            {/* Gemini Music Bridge & Previous Project Retention */}
+            <div style={{
+              padding: "12px 14px",
+              marginBottom: "12px",
+              borderRadius: "10px",
+              border: `1px solid ${geminiBridgeConnected ? "rgba(34,211,238,0.65)" : "rgba(251,191,36,0.55)"}`,
+              background: geminiBridgeConnected ? "rgba(8,145,178,0.10)" : "rgba(120,53,15,0.12)"
+            }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                <div>
+                  <div style={{ fontSize: "14px", fontWeight: "900", color: geminiBridgeConnected ? "#67e8f9" : "#fbbf24" }}>
+                    {geminiBridgeConnected ? `🟢 Gemini 음악 브리지 연결됨${geminiBridgeVersion ? ` v${geminiBridgeVersion}` : ""}` : "🟡 Gemini 음악 브리지 설치·연결 필요"}
+                  </div>
+                  <div style={{ marginTop: "3px", fontSize: "11px", color: "#cbd5e1", lineHeight: "1.5" }}>
+                    한 곡씩 생성하며 트랙 번호·제목·프롬프트를 잠급니다. 실제 파일명도 <strong>Track_01_곡제목</strong>으로 저장됩니다.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleResetMusicProject}
+                  style={{ padding: "7px 10px", borderRadius: "7px", border: "1px solid #fb7185", background: "rgba(190,24,93,0.18)", color: "#fda4af", fontSize: "11px", fontWeight: "900", cursor: "pointer" }}
+                >
+                  🧹 이전 작업 정리 후 새 작업
+                </button>
+              </div>
+              <div style={{ marginTop: "8px", fontSize: "11px", color: "#94a3b8" }}>
+                현재 작업: {geminiMusicProject?.createdAt ? new Date(geminiMusicProject.createdAt).toLocaleString("ko-KR") : "불러오는 중"} · 저장 음악 {Object.keys(customAudioTracks).length}/20곡
+                {geminiMusicProject?.totalBytes ? ` · ${(geminiMusicProject.totalBytes / 1024 / 1024).toFixed(1)}MB` : ""}
+              </div>
+              {geminiNotice && (
+                <div style={{ marginTop: "8px", padding: "7px 9px", borderRadius: "6px", background: "rgba(0,0,0,0.35)", color: "#e2e8f0", fontSize: "11px", whiteSpace: "pre-wrap" }}>
+                  {geminiNotice}
+                </div>
+              )}
+            </div>
+
             {/* Custom MP3 Music Upload Zone */}
             {/* Batch Upload Zone for 20 tracks with intelligent filename number parsing */}
             <div 
@@ -2837,6 +3095,9 @@ export default function Home() {
                 const customTrack = customAudioTracks[trackNum];
                 const hasValidTrack = !!(customTrack && customTrack.data && customTrack.data.length > 0);
                 const isCurrentPlaying = activeTrackIndex === idx;
+                const currentJob = geminiMusicProject?.jobs?.[String(trackNum)];
+                const isPromptLocked = Boolean(currentJob?.locked);
+                const isJobBusy = ["queued", "opening_gemini", "waiting_login", "selecting_music", "generating", "checking", "importing"].includes(currentJob?.status);
 
                 const displayTitleKo = sampleTrack.titleKo || promptData?.title || promptData?.titleKo;
                 const displayTitleEn = sampleTrack.titleEn || promptData?.titleEn;
@@ -2913,6 +3174,7 @@ export default function Home() {
                       <button
                         type="button"
                         onClick={() => setActiveTrackModalIndex(idx)}
+                        disabled={isPromptLocked}
                         style={{
                           padding: "4px 8px",
                           fontSize: "11px",
@@ -2921,39 +3183,18 @@ export default function Home() {
                           color: "#a1a1aa",
                           border: "1px solid #a1a1aa",
                           borderRadius: "4px",
-                          cursor: "pointer",
+                          cursor: isPromptLocked ? "not-allowed" : "pointer",
+                          opacity: isPromptLocked ? 0.45 : 1,
                           whiteSpace: "nowrap"
                         }}
                       >
-                        🔍 한글 연출 확인
+                        {isPromptLocked ? "🔒 프롬프트 고정" : "🔍 한글 연출 확인"}
                       </button>
 
                       <button
                         type="button"
                         onClick={() => {
-                          const userLyria3Prompts = [
-                            "Midnight Donggung Palace Prelude, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 가야금 & 자정 빗소리, Slow Tempo (75 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Eastern Palace Veranda Haegeum Melody, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 해금 & 피아노, Slow Tempo (74 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Midnight Daegeum Sleep Wave, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 대금 & 솔페지오 주파수, Slow Tempo (73 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Mystic Royal Palace Night Box, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 태평소 & 힐링 오르골, Slow Tempo (71 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Milky Way 25-String Gayageum, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 25현 가야금, Slow Tempo (70 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Stone Wall Wind Danso Serenade, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 단소 & 은은한 바람소리, Slow Tempo (69 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Analog Attic LP Haegeum Jazz, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 해금 & 재즈 피아노, Slow Tempo (68 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Moonlit Lotus Pond Ripples, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 아쟁 & 풀벌레 소리, Slow Tempo (67 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Silk Lantern Warm Tea Cup, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 가야금 & 찻잔 소리, Slow Tempo (66 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Crown Prince Midnight Stroll, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 피리 & 잔잔한 첼로, Slow Tempo (65 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Jasigung Silk Bed Sleep Resonance, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 생황 & 델타파 주파수, Slow Tempo (64 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Gyeongbokgung Garden Dew Drops, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 양금 & 물방울 소리, Slow Tempo (63 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Seochon Alley Midnight Rain, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 가야금 & 빗소리, Slow Tempo (62 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Changgyeonggung Greenhouse Moon, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 해금 & 어쿠스틱 기타, Slow Tempo (61 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Sugyeongjae Courtyard Serenade, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 25현 가야금, Slow Tempo (60 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Midnight Deep Sleep Healing, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 대금 & 432Hz 힐링파, Slow Tempo (59 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Cozy Hanok Guardian Legend, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 거문고 & 피아노, Slow Tempo (58 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Dawn Dew Royal Pavilion, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 단소 & 밤 바람소리, Slow Tempo (57 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Donggung Midnight Rain Finale, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 풀 앙상블 & 밤 빗소리, Slow Tempo (56 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-                            "Royal Bedchamber Nocturne Serenade, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 가야금 & 첼로 듀엣, Slow Tempo (55 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music"
-                          ];
-                          const lyria3PromptToCopy = userLyria3Prompts[idx % userLyria3Prompts.length];
+                          const lyria3PromptToCopy = currentJob?.prompt || LYRIA3_MUSIC_PROMPTS[idx];
                           
                           handleCopyPrompt(lyria3PromptToCopy, `m_${trackNum}`);
                           alert(`✅ [${displayTitleEn}] 총감독님 전용 Lyria3 음악 프롬프트가 복사되었습니다!\n\n📋 복사된 프롬프트:\n"${lyria3PromptToCopy}"`);
@@ -2973,6 +3214,36 @@ export default function Home() {
                         {copiedPromptId === `m_${trackNum}` ? "✓ 복사완료!" : `📋 트랙 ${trackNoStr} Lyria3 음악 프롬프트 복사`}
                       </button>
 
+                      <button
+                        type="button"
+                        onClick={() => handleStartGeminiMusic(trackNum, displayTitleEn)}
+                        disabled={!geminiBridgeConnected || isJobBusy}
+                        style={{
+                          padding: "4px 8px",
+                          fontSize: "11px",
+                          fontWeight: "900",
+                          background: currentJob?.status === "error" ? "rgba(244,63,94,0.22)" : "rgba(34,211,238,0.18)",
+                          color: currentJob?.status === "error" ? "#fda4af" : "#67e8f9",
+                          border: `1px solid ${currentJob?.status === "error" ? "#fb7185" : "#22d3ee"}`,
+                          borderRadius: "4px",
+                          cursor: !geminiBridgeConnected || isJobBusy ? "not-allowed" : "pointer",
+                          opacity: !geminiBridgeConnected || isJobBusy ? 0.5 : 1,
+                          whiteSpace: "nowrap"
+                        }}
+                      >
+                        {isJobBusy ? `⏳ ${GEMINI_STATUS_LABELS[currentJob.status] || "진행 중"}` : currentJob?.status === "error" || hasValidTrack ? "🔁 같은 트랙 재생성" : "🎵 Gemini 음악 생성"}
+                      </button>
+
+                      {currentJob?.status === "error" && (
+                        <button
+                          type="button"
+                          onClick={handleRecheckGeminiMusic}
+                          style={{ padding: "4px 8px", fontSize: "11px", fontWeight: "800", background: "rgba(251,191,36,0.15)", color: "#fcd34d", border: "1px solid #f59e0b", borderRadius: "4px", cursor: "pointer" }}
+                        >
+                          🔎 현재 결과 다시 검사
+                        </button>
+                      )}
+
                       <label style={{
                         padding: "4px 8px",
                         fontSize: "11px",
@@ -2991,7 +3262,12 @@ export default function Home() {
                           style={{ display: "none" }}
                           onChange={(e) => {
                             if (e.target.files && e.target.files[0]) {
-                              handleSingleTrackUpload(trackNum, e.target.files[0]);
+                              handleSingleTrackUpload(
+                                trackNum,
+                                e.target.files[0],
+                                currentJob?.title || displayTitleEn,
+                                currentJob?.prompt || LYRIA3_MUSIC_PROMPTS[idx]
+                              );
                             }
                           }}
                         />
@@ -3022,6 +3298,13 @@ export default function Home() {
                     <div style={{ fontSize: "11px", color: "var(--text-secondary)", lineHeight: "1.4", background: "rgba(0,0,0,0.2)", padding: "6px 8px", borderRadius: "4px" }}>
                       💬 {displayPromptKo}
                     </div>
+                    {currentJob && (
+                      <div style={{ fontSize: "10px", lineHeight: "1.45", color: currentJob.status === "error" ? "#fda4af" : currentJob.status === "complete" ? "#86efac" : "#67e8f9" }}>
+                        🔒 트랙·제목·프롬프트 고정 · {GEMINI_STATUS_LABELS[currentJob.status] || currentJob.status}
+                        {currentJob.fileName ? ` · ${currentJob.fileName}` : ` · ${currentJob.targetFileName || targetMusicFileName(trackNum, displayTitleEn)}`}
+                        {currentJob.error ? `\n⚠️ ${currentJob.error}` : ""}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -3807,6 +4090,7 @@ export default function Home() {
             const trackNum = activeTrackModalIndex + 1;
             const sampleTrack = sample20Tracks[activeTrackModalIndex];
             const currentKo = editedTrackKoPrompts[trackNum] || sampleTrack.defaultPromptKo;
+            const lockedJob = geminiMusicProject?.jobs?.[String(trackNum)];
 
             return (
               <div style={{
@@ -3841,11 +4125,12 @@ export default function Home() {
 
                 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                   <label style={{ fontSize: "13px", fontWeight: "800", color: "#a1a1aa" }}>
-                    ✍️ 한글 연출 텍스트 (자유롭게 수정 가능):
+                    {lockedJob ? "🔒 생성이 시작되어 프롬프트가 고정되었습니다:" : "✍️ 한글 연출 텍스트 (자유롭게 수정 가능):"}
                   </label>
                   <textarea
                     rows={4}
                     value={currentKo}
+                    disabled={Boolean(lockedJob)}
                     onChange={(e) => {
                       const val = e.target.value;
                       setEditedTrackKoPrompts(prev => ({ ...prev, [trackNum]: val }));
@@ -3859,7 +4144,9 @@ export default function Home() {
                       color: "#ffffff",
                       fontSize: "13px",
                       lineHeight: "1.5",
-                      resize: "vertical"
+                      resize: "vertical",
+                      opacity: lockedJob ? 0.6 : 1,
+                      cursor: lockedJob ? "not-allowed" : "text"
                     }}
                   />
                 </div>
@@ -3883,6 +4170,7 @@ export default function Home() {
                   </button>
                   <button
                     type="button"
+                    disabled={Boolean(lockedJob)}
                     onClick={() => {
                       const cleanTitleSlug = sampleTrack.titleEn
                         .replace(/^Track\s*\d+\s*:\s*/i, "")
@@ -3903,7 +4191,8 @@ export default function Home() {
                       background: "linear-gradient(135deg, #a1a1aa 0%, #a1a1aa 100%)",
                       color: "#000000",
                       border: "none",
-                      cursor: "pointer",
+                      cursor: lockedJob ? "not-allowed" : "pointer",
+                      opacity: lockedJob ? 0.45 : 1,
                       fontSize: "13px",
                       fontWeight: "900",
                       boxShadow: "0 0 15px rgba(161, 161, 170, 0.6)"

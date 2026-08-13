@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import {
+  buildTrackFileName,
+  extensionForAudio,
+  normalizeTrackNumber
+} from "../../../utils/gemini-music-server";
 
 const MANIFEST_PATH = path.join(process.cwd(), "output", "custom_tracks_manifest.json");
 const AUDIO_DIR = path.join(process.cwd(), "public", "audio");
@@ -38,31 +43,49 @@ export async function POST(request) {
   try {
     ensureDirs();
     const body = await request.json();
-    const { trackNum, name, base64Data, duration } = body;
+    const { trackNum, name, base64Data, duration, title, prompt } = body;
 
     if (!trackNum || !name || !base64Data) {
       return NextResponse.json({ error: "Missing trackNum, name, or base64Data" }, { status: 400 });
     }
 
-    const numStr = String(trackNum).padStart(2, "0");
-    const extMatch = name.match(/\.([a-zA-Z0-9]+)$/);
-    const ext = extMatch ? extMatch[1] : "mp3";
-    const fileName = `custom_track_${numStr}.${ext}`;
+    const normalizedTrackNum = normalizeTrackNumber(trackNum);
+    const numStr = String(normalizedTrackNum).padStart(2, "0");
+    const ext = extensionForAudio(name, String(base64Data).match(/^data:([^;]+);base64,/)?.[1]);
+    const fallbackTitle = String(name).replace(/\.[^.]+$/, "");
+    const fileName = buildTrackFileName(normalizedTrackNum, title || fallbackTitle, ext);
     const filePath = path.join(AUDIO_DIR, fileName);
 
     // Strip Base64 prefix
-    const base64Clean = base64Data.replace(/^data:audio\/[a-zA-Z0-9]+;base64,/, "").replace(/^data:application\/[a-zA-Z0-9]+;base64,/, "");
+    const base64Clean = base64Data.replace(/^data:[^;]+;base64,/, "");
     const buffer = Buffer.from(base64Clean, "base64");
+    if (buffer.length < 1024) {
+      return NextResponse.json({ error: "Audio file is empty or damaged." }, { status: 422 });
+    }
+
+    const manifest = readManifest();
+    const previous = manifest[String(normalizedTrackNum)];
+    if (previous?.fileName) {
+      const previousPath = path.resolve(AUDIO_DIR, previous.fileName);
+      const audioRoot = path.resolve(AUDIO_DIR);
+      if (previousPath.startsWith(`${audioRoot}${path.sep}`) && fs.existsSync(previousPath)) {
+        fs.unlinkSync(previousPath);
+      }
+    }
 
     fs.writeFileSync(filePath, buffer);
 
     const publicUrl = `/audio/${fileName}`;
-    const manifest = readManifest();
-    manifest[trackNum] = {
-      name: name,
+    manifest[String(normalizedTrackNum)] = {
+      name: fileName,
       fileName: fileName,
       url: publicUrl,
       duration: duration || 180,
+      size: buffer.length,
+      source: "manual-upload",
+      trackNum: normalizedTrackNum,
+      title: title || fallbackTitle,
+      prompt: prompt || "",
       savedAt: new Date().toISOString()
     };
     writeManifest(manifest);
@@ -70,7 +93,7 @@ export async function POST(request) {
     return NextResponse.json({
       success: true,
       message: `Track ${numStr} saved to disk!`,
-      track: manifest[trackNum]
+      track: manifest[String(normalizedTrackNum)]
     });
   } catch (error) {
     console.error("Failed to save audio to disk:", error);
@@ -87,20 +110,22 @@ export async function DELETE(request) {
       return NextResponse.json({ error: "Missing trackNum" }, { status: 400 });
     }
 
+    const normalizedTrackNum = normalizeTrackNumber(trackNum);
     const manifest = readManifest();
-    if (manifest[trackNum]) {
-      const fileName = manifest[trackNum].fileName;
+    if (manifest[String(normalizedTrackNum)]) {
+      const fileName = manifest[String(normalizedTrackNum)].fileName;
       if (fileName) {
-        const filePath = path.join(AUDIO_DIR, fileName);
-        if (fs.existsSync(filePath)) {
+        const filePath = path.resolve(AUDIO_DIR, fileName);
+        const audioRoot = path.resolve(AUDIO_DIR);
+        if (filePath.startsWith(`${audioRoot}${path.sep}`) && fs.existsSync(filePath)) {
           try { fs.unlinkSync(filePath); } catch (e) {}
         }
       }
-      delete manifest[trackNum];
+      delete manifest[String(normalizedTrackNum)];
       writeManifest(manifest);
     }
 
-    return NextResponse.json({ success: true, message: `Track ${trackNum} deleted from disk.` });
+    return NextResponse.json({ success: true, message: `Track ${normalizedTrackNum} deleted from disk.` });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

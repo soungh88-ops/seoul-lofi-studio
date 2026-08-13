@@ -47,6 +47,11 @@ next-env.d.ts
 /output/temp/
 /output/status.json
 /output/status_*.json
+/output/custom_tracks_manifest.json
+/output/gemini_music_project.json
+/public/audio/custom_track_*
+/public/audio/Track_*
+/public/audio/gemini-music/
 /*.log
 .env.local
 

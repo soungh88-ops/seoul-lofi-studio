@@ -1,0 +1,284 @@
+import { GEMINI_TAB_PATTERN, SITE_TAB_PATTERNS, STORAGE_KEYS } from "./shared/protocol.js";
+
+const MAX_JOB_AGE_MS = 30 * 60 * 1000;
+let activeJobCache = null;
+
+async function getActiveJob() {
+  if (activeJobCache) return activeJobCache;
+  const stored = await chrome.storage.local.get(STORAGE_KEYS.activeJob);
+  activeJobCache = stored[STORAGE_KEYS.activeJob] || null;
+  return activeJobCache;
+}
+
+async function setActiveJob(job) {
+  activeJobCache = job;
+  await chrome.storage.local.set({ [STORAGE_KEYS.activeJob]: job });
+  return job;
+}
+
+function validLocalImportUrl(value) {
+  try {
+    const url = new URL(value);
+    return ["localhost", "127.0.0.1"].includes(url.hostname) &&
+      url.port === "8080" && url.pathname === "/api/gemini-music/import";
+  } catch {
+    return false;
+  }
+}
+
+function validGeminiMediaUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && (
+      url.hostname === "gemini.google.com" ||
+      url.hostname.endsWith(".googleusercontent.com") ||
+      url.hostname.endsWith(".google.com")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeDownloadName(value) {
+  return String(value || "Track_Unknown.mp3")
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
+    .replace(/[. ]+$/g, "")
+    .slice(0, 160);
+}
+
+async function sendToSite(payload) {
+  const tabs = await chrome.tabs.query({ url: SITE_TAB_PATTERNS });
+  await Promise.allSettled(tabs.map((tab) => chrome.tabs.sendMessage(tab.id, {
+    type: "LOFI_EXTENSION_EVENT",
+    payload
+  })));
+}
+
+async function updateStatus(status, message = "", extra = {}) {
+  const current = await getActiveJob();
+  if (!current) return;
+  const next = { ...current, status, message, updatedAt: Date.now(), ...extra };
+  await setActiveJob(next);
+  await sendToSite({
+    type: "JOB_STATUS",
+    trackNum: next.trackNum,
+    jobId: next.jobId,
+    status,
+    message,
+    error: extra.error || ""
+  });
+}
+
+async function ensureGeminiContentScript(tabId) {
+  try {
+    await chrome.tabs.sendMessage(tabId, { type: "GEMINI_BRIDGE_PING" });
+  } catch {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["content/gemini.js"] });
+  }
+}
+
+async function waitForTabComplete(tabId, timeoutMs = 30000) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    const tab = await chrome.tabs.get(tabId);
+    if (tab.status === "complete") return tab;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error("Gemini 화면을 여는 시간이 너무 오래 걸립니다.");
+}
+
+async function openGeminiTab() {
+  const tabs = await chrome.tabs.query({ url: GEMINI_TAB_PATTERN });
+  let tab = tabs.find((candidate) => candidate.active) || tabs[0];
+  if (!tab) {
+    tab = await chrome.tabs.create({ url: "https://gemini.google.com/app", active: true });
+  } else {
+    tab = await chrome.tabs.update(tab.id, { active: true });
+    if (tab.windowId) await chrome.windows.update(tab.windowId, { focused: true });
+  }
+  await waitForTabComplete(tab.id);
+  await ensureGeminiContentScript(tab.id);
+  return tab;
+}
+
+async function startJob(job) {
+  if (!job?.jobId || !job?.jobToken || !job?.trackNum || !job?.prompt || !job?.title) {
+    throw new Error("사이트에서 받은 트랙 작업 정보가 불완전합니다.");
+  }
+  if (!validLocalImportUrl(job.importUrl)) {
+    throw new Error("허용되지 않은 음악 가져오기 주소입니다.");
+  }
+
+  const current = await getActiveJob();
+  if (current && current.jobId !== job.jobId && Date.now() - current.startedAt < MAX_JOB_AGE_MS &&
+      !["complete", "error", "cancelled"].includes(current.status)) {
+    throw new Error(`트랙 ${String(current.trackNum).padStart(2, "0")} 작업이 아직 진행 중입니다.`);
+  }
+
+  const next = {
+    ...job,
+    targetFileName: sanitizeDownloadName(job.targetFileName),
+    status: "opening_gemini",
+    startedAt: Date.now(),
+    updatedAt: Date.now(),
+    imported: false
+  };
+  await setActiveJob(next);
+  await updateStatus("opening_gemini", "Gemini 음악 생성 화면을 여는 중입니다.");
+  const tab = await openGeminiTab();
+  await chrome.tabs.sendMessage(tab.id, { type: "GEMINI_START_MUSIC_JOB", job: next });
+  return { success: true, tabId: tab.id };
+}
+
+async function retryScan() {
+  const job = await getActiveJob();
+  if (!job) throw new Error("다시 검사할 음악 작업이 없습니다.");
+  const tab = await openGeminiTab();
+  await chrome.tabs.sendMessage(tab.id, { type: "GEMINI_RECHECK_MUSIC_JOB", job });
+  return { success: true };
+}
+
+async function rememberDownload(downloadId) {
+  const stored = await chrome.storage.local.get(STORAGE_KEYS.downloadIds);
+  const ids = Array.isArray(stored[STORAGE_KEYS.downloadIds]) ? stored[STORAGE_KEYS.downloadIds] : [];
+  if (!ids.includes(downloadId)) ids.push(downloadId);
+  await chrome.storage.local.set({ [STORAGE_KEYS.downloadIds]: ids });
+}
+
+async function downloadResult(url, fileNameOverride = "") {
+  const job = await getActiveJob();
+  if (!job || !url) throw new Error("다운로드할 음악 주소가 없습니다.");
+  const projectFolder = String(job.projectId || "current_project").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const id = await chrome.downloads.download({
+    url,
+    filename: `Seoul_Lofi_Music/${projectFolder}/${sanitizeDownloadName(fileNameOverride || job.targetFileName)}`,
+    conflictAction: "overwrite",
+    saveAs: false
+  });
+  await rememberDownload(id);
+  return id;
+}
+
+async function cleanupDownloads() {
+  const stored = await chrome.storage.local.get(STORAGE_KEYS.downloadIds);
+  const ids = Array.isArray(stored[STORAGE_KEYS.downloadIds]) ? stored[STORAGE_KEYS.downloadIds] : [];
+  let removed = 0;
+  for (const id of ids) {
+    try {
+      await chrome.downloads.removeFile(id);
+      removed += 1;
+    } catch {
+      // Missing files are already clean.
+    }
+    try {
+      await chrome.downloads.erase({ id });
+    } catch {
+      // Download history cleanup is best-effort.
+    }
+  }
+  await chrome.storage.local.set({ [STORAGE_KEYS.downloadIds]: [] });
+  return { success: true, removed };
+}
+
+async function importRemoteResult({ url, duration }) {
+  const job = await getActiveJob();
+  if (!job || !validLocalImportUrl(job.importUrl)) throw new Error("활성 음악 작업이 없습니다.");
+  if (!validGeminiMediaUrl(url)) throw new Error("원격으로 가져올 수 없는 음악 주소입니다.");
+  await updateStatus("checking", "Gemini 음악 파일을 안전하게 내려받아 검사하고 있습니다.");
+
+  const mediaResponse = await fetch(url, { credentials: "include", cache: "no-store" });
+  if (!mediaResponse.ok) throw new Error(`Gemini 음악 다운로드 오류 (${mediaResponse.status})`);
+  const blob = await mediaResponse.blob();
+  if (blob.size < 32 * 1024) throw new Error("음악 파일이 너무 작아 손상된 결과로 판단했습니다.");
+  if (blob.size > 150 * 1024 * 1024) throw new Error("음악 파일이 150MB 제한을 초과했습니다.");
+
+  const form = new FormData();
+  form.append("trackNum", String(job.trackNum));
+  form.append("jobId", job.jobId);
+  form.append("jobToken", job.jobToken);
+  form.append("title", job.title);
+  form.append("prompt", job.prompt);
+  form.append("duration", String(duration));
+  form.append("file", blob, job.targetFileName);
+
+  await updateStatus("importing", `트랙 ${String(job.trackNum).padStart(2, "0")} 파일명을 변경해 사이트에 넣고 있습니다.`);
+  const importResponse = await fetch(job.importUrl, {
+    method: "POST",
+    headers: { "X-Lofi-Job-Token": job.jobToken },
+    body: form
+  });
+  const result = await importResponse.json().catch(() => ({}));
+  if (!importResponse.ok || !result.success) throw new Error(result.error || `사이트 가져오기 오류 (${importResponse.status})`);
+
+  const localDownloadUrl = new URL(result.track.url, job.importUrl).href;
+  await downloadResult(localDownloadUrl, result.track.name);
+  await setActiveJob({ ...job, status: "complete", imported: true, track: result.track, updatedAt: Date.now() });
+  await sendToSite({ type: "IMPORT_COMPLETE", trackNum: job.trackNum, jobId: job.jobId, track: result.track });
+  await sendToSite({ type: "JOB_STATUS", trackNum: job.trackNum, jobId: job.jobId, status: "complete", message: `${result.track.name} 저장과 트랙 고정 삽입이 완료되었습니다.`, error: "" });
+  return { success: true, track: result.track };
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  (async () => {
+    switch (message?.type) {
+      case "LOFI_BRIDGE_PING": {
+        const job = await getActiveJob();
+        return { success: true, version: chrome.runtime.getManifest().version, activeJob: job };
+      }
+      case "LOFI_START_MUSIC_JOB":
+        return startJob(message.job);
+      case "LOFI_RECHECK_MUSIC_JOB":
+        return retryScan();
+      case "LOFI_CLEANUP_DOWNLOADS":
+        return cleanupDownloads();
+      case "OPEN_GEMINI": {
+        const tab = await openGeminiTab();
+        return { success: true, tabId: tab.id };
+      }
+      case "GEMINI_JOB_STATUS":
+        await updateStatus(message.status, message.message, { error: message.error || "" });
+        return { success: true };
+      case "GEMINI_IMPORT_COMPLETE": {
+        const current = await getActiveJob();
+        if (!current || current.jobId !== message.jobId) throw new Error("완료된 파일의 작업 ID가 일치하지 않습니다.");
+        await setActiveJob({ ...current, status: "complete", imported: true, track: message.track, updatedAt: Date.now() });
+        await sendToSite({ type: "IMPORT_COMPLETE", trackNum: current.trackNum, jobId: current.jobId, track: message.track });
+        return { success: true };
+      }
+      case "GEMINI_DOWNLOAD_URL":
+        return { success: true, downloadId: await downloadResult(message.url, message.fileName) };
+      case "GEMINI_IMPORT_REMOTE":
+        return importRemoteResult(message);
+      case "GEMINI_PREPARE_PAGE_DOWNLOAD": {
+        const current = await getActiveJob();
+        if (current) await setActiveJob({ ...current, expectingPageDownloadUntil: Date.now() + 15000, duration: message.duration || current.duration });
+        return { success: true };
+      }
+      case "GEMINI_JOB_ERROR":
+        await updateStatus("error", message.error || "음악 생성 중 오류가 발생했습니다.", { error: message.error || "" });
+        return { success: true };
+      default:
+        return { success: false, error: "Unknown message" };
+    }
+  })().then(sendResponse).catch((error) => sendResponse({ success: false, error: error.message }));
+  return true;
+});
+
+chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
+  (async () => {
+    const job = await getActiveJob();
+    const isExpected = job && job.expectingPageDownloadUntil > Date.now();
+    const fromGemini = /gemini\.google\.com|googleusercontent\.com|^blob:https:\/\/gemini\.google\.com/i.test(`${item.url} ${item.referrer || ""}`);
+    if (!isExpected || !fromGemini) {
+      suggest();
+      return;
+    }
+    const projectFolder = String(job.projectId || "current_project").replace(/[^a-zA-Z0-9_-]/g, "_");
+    suggest({
+      filename: `Seoul_Lofi_Music/${projectFolder}/${sanitizeDownloadName(job.targetFileName)}`,
+      conflictAction: "overwrite"
+    });
+    await rememberDownload(item.id);
+  })().catch(() => suggest());
+  return true;
+});
