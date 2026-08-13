@@ -244,6 +244,16 @@ export async function POST(request) {
           resolvedAudioPaths.push(diskPath);
         } else if (customUrl && typeof customUrl === "string" && customUrl.startsWith("http")) {
           resolvedAudioPaths.push(customUrl);
+        } else if (customUrl && typeof customUrl === "string" && customUrl.startsWith("/audio/")) {
+          const relativeAudioPath = decodeURIComponent(customUrl.slice("/audio/".length));
+          const audioRoot = path.resolve(process.cwd(), "public", "audio");
+          const localAudioPath = path.resolve(audioRoot, relativeAudioPath);
+          if (!localAudioPath.startsWith(`${audioRoot}${path.sep}`) || !fs.existsSync(localAudioPath)) {
+            throw new Error(`트랙 ${numStr} 실제 음악 파일을 찾지 못했습니다: ${customUrl}`);
+          }
+          resolvedAudioPaths.push(localAudioPath);
+        } else if (customItem) {
+          throw new Error(`트랙 ${numStr}의 저장 주소를 로컬 음악 파일로 연결하지 못했습니다.`);
         } else {
           const sampleMp3 = path.join(process.cwd(), "public", "audio", `sample_track_${(i % 3) + 1}.mp3`);
           if (!fs.existsSync(sampleMp3)) {
