@@ -194,6 +194,18 @@
     return patterns.find((pattern) => text.includes(pattern)) || "";
   }
 
+  function generationRetryButton() {
+    return findInteractive([
+      "다시 만들기",
+      "다시 시도",
+      "재생성",
+      "응답 다시 생성",
+      "try again",
+      "retry",
+      "regenerate"
+    ]);
+  }
+
   async function audioDuration(blob) {
     const url = URL.createObjectURL(blob);
     try {
@@ -274,6 +286,7 @@
   async function monitorResult(job, baselineUrls, baselineDownloadCount) {
     await status("generating", "Gemini가 음악을 생성하고 있습니다. 이 탭을 닫지 마세요.");
     const startedAt = Date.now();
+    let automaticRetryCount = 0;
     let stableCandidate = null;
     let stableSince = 0;
     while (Date.now() - startedAt < 12 * 60 * 1000) {
@@ -305,6 +318,19 @@
 
       const pageError = visibleGenerationError();
       if (pageError && !generatingNow() && Date.now() - startedAt > 8000) {
+        const retryButton = generationRetryButton();
+        if (retryButton && automaticRetryCount < 2) {
+          automaticRetryCount += 1;
+          await status(
+            "generating",
+            `Gemini 생성 오류를 확인했습니다. ‘다시 만들기’를 자동으로 누릅니다 (${automaticRetryCount}/2).`
+          );
+          clickElement(retryButton);
+          stableCandidate = null;
+          stableSince = 0;
+          await sleep(4000);
+          continue;
+        }
         throw new Error(`Gemini 생성 오류가 감지되었습니다: ${pageError}`);
       }
       await sleep(1800);
