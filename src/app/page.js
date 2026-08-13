@@ -466,12 +466,27 @@ export default function Home() {
     if (typeof window !== "undefined") {
       try {
 
-        const savedConnected = sessionStorage.getItem("gemini_api_connected");
-        const savedModel = sessionStorage.getItem("gemini_selected_model");
+        const savedConnected = localStorage.getItem("gemini_api_connected") || sessionStorage.getItem("gemini_api_connected");
+        const savedModel = localStorage.getItem("gemini_selected_model") || sessionStorage.getItem("gemini_selected_model");
         if (savedConnected === "true" && savedModel) {
           setIsApiConnected(true);
           setSelectedGeminiModel(savedModel);
+          localStorage.setItem("gemini_api_connected", "true");
+          localStorage.setItem("gemini_selected_model", savedModel);
         }
+
+        const modelToCheck = savedModel || "gemini-flash-latest";
+        fetch(`/api/status?model=${encodeURIComponent(modelToCheck)}`)
+          .then((response) => response.json().then((data) => ({ ok: response.ok, data })))
+          .then(({ ok, data }) => {
+            if (!ok || !(data.status === "ok" || data.success === true)) return;
+            const connectedModel = data.connectedModel || modelToCheck;
+            setIsApiConnected(true);
+            setSelectedGeminiModel(connectedModel);
+            localStorage.setItem("gemini_api_connected", "true");
+            localStorage.setItem("gemini_selected_model", connectedModel);
+          })
+          .catch(() => {});
 
         const savedKaggleTime = localStorage.getItem("kaggle_remaining_seconds");
         if (savedKaggleTime) {
@@ -1104,11 +1119,11 @@ export default function Home() {
     try {
       const res = await fetch(`/api/status?model=${encodeURIComponent(selectedGeminiModel)}`);
       const data = await res.json();
-      if (res.ok && data.status === "ok") {
+      if (res.ok && (data.status === "ok" || data.success === true)) {
         setIsApiConnected(true);
         try {
-          sessionStorage.setItem("gemini_api_connected", "true");
-          sessionStorage.setItem("gemini_selected_model", selectedGeminiModel);
+          localStorage.setItem("gemini_api_connected", "true");
+          localStorage.setItem("gemini_selected_model", selectedGeminiModel);
         } catch (e) {}
         alert(`🟢 Google Gemini [${data.connectedModel}] 모델 연결 성공!`);
       } else {
@@ -1711,7 +1726,7 @@ export default function Home() {
             value={selectedGeminiModel} 
             onChange={(e) => {
               setSelectedGeminiModel(e.target.value);
-              try { sessionStorage.setItem("gemini_selected_model", e.target.value); } catch(err){}
+              try { localStorage.setItem("gemini_selected_model", e.target.value); } catch(err){}
             }}
             style={{
               background: "#05030a",
@@ -1742,6 +1757,10 @@ export default function Home() {
                 });
                 if (res.ok) {
                   setIsApiConnected(true);
+                  try {
+                    localStorage.setItem("gemini_api_connected", "true");
+                    localStorage.setItem("gemini_selected_model", selectedGeminiModel);
+                  } catch (err) {}
                   alert("🟢 Google Gemini API 연결 점검 성공! 모델 상태 100% 정상입니다.");
                 } else {
                   alert("⚠️ Gemini API 연결 응답 지연 (API 키 점검 필요)");
@@ -3298,6 +3317,11 @@ export default function Home() {
                     <div style={{ fontSize: "11px", color: "var(--text-secondary)", lineHeight: "1.4", background: "rgba(0,0,0,0.2)", padding: "6px 8px", borderRadius: "4px" }}>
                       💬 {displayPromptKo}
                     </div>
+                    {currentJob?.prompt && (
+                      <div style={{ fontSize: "10px", color: "#cbd5e1", lineHeight: "1.45", background: "rgba(8,145,178,0.08)", border: "1px solid rgba(34,211,238,0.22)", padding: "6px 8px", borderRadius: "4px", wordBreak: "break-word" }}>
+                        🔒 복구된 고정 영문 프롬프트: {currentJob.prompt}
+                      </div>
+                    )}
                     {currentJob && (
                       <div style={{ fontSize: "10px", lineHeight: "1.45", color: currentJob.status === "error" ? "#fda4af" : currentJob.status === "complete" ? "#86efac" : "#67e8f9" }}>
                         🔒 트랙·제목·프롬프트 고정 · {GEMINI_STATUS_LABELS[currentJob.status] || currentJob.status}
