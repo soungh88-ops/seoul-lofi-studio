@@ -3346,6 +3346,28 @@ export default function Home() {
                               : "🎵 Gemini 음악 생성"}
                       </button>
 
+                      {isJobBusy && (
+                        <button
+                          type="button"
+                          onClick={() => handleStartGeminiMusic(trackNum, displayTitleEn)}
+                          disabled={!geminiBridgeConnected}
+                          style={{
+                            padding: "4px 8px",
+                            fontSize: "11px",
+                            fontWeight: "900",
+                            background: "rgba(245,158,11,0.18)",
+                            color: "#fcd34d",
+                            border: "1px solid #f59e0b",
+                            borderRadius: "4px",
+                            cursor: geminiBridgeConnected ? "pointer" : "not-allowed",
+                            opacity: geminiBridgeConnected ? 1 : 0.5,
+                            whiteSpace: "nowrap"
+                          }}
+                        >
+                          🛠 멈춤 복구·다시 생성
+                        </button>
+                      )}
+
                       {currentJob?.status === "error" && (
                         <button
                           type="button"
