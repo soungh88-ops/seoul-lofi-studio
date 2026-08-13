@@ -366,6 +366,8 @@
           throw new Error("Gemini 다운로드 메뉴에서 ‘오디오만 / MP3 트랙’을 찾지 못했습니다. 메뉴가 열린 화면을 보내 주세요.");
         }
         await status("importing", "MP3 트랙을 선택했습니다. 다운로드 완료 후 파일명을 바꾸고 현재 트랙에 자동으로 넣습니다.");
+        const downloadResult = await chrome.runtime.sendMessage({ type: "GEMINI_WAIT_FOR_PAGE_DOWNLOAD", jobId: job.jobId });
+        if (!downloadResult?.success) throw new Error(downloadResult?.error || "다운로드 완료 파일을 자동으로 가져오지 못했습니다.");
         return;
       }
 
