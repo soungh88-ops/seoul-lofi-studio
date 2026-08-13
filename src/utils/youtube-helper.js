@@ -15,9 +15,10 @@ class YouTubeHelper {
    * Initializes the OAuth2 client using credentials in .env.local
    */
   initializeOAuthClient() {
-    const clientId = process.env.YOUTUBE_CLIENT_ID;
-    const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
-    const redirectUri = process.env.YOUTUBE_REDIRECT_URI || "http://localhost:3000/api/auth/callback";
+    const clientId = process.env.YOUTUBE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID;
+    const clientSecret = process.env.YOUTUBE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET;
+    const siteUrl = String(process.env.NEXTAUTH_URL || "http://localhost:8080").replace(/\/$/, "");
+    const redirectUri = process.env.YOUTUBE_REDIRECT_URI || `${siteUrl}/api/auth/callback`;
 
     if (
       clientId &&
