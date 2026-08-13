@@ -85,11 +85,14 @@
     let region = input;
     for (let depth = 0; depth < 6 && region?.parentElement; depth += 1) {
       region = region.parentElement;
-      const marker = [...region.querySelectorAll("button, [role='button'], [aria-pressed], [data-state]")]
+      const marker = [...region.querySelectorAll("button, [role='button'], [aria-pressed], [data-state], mat-chip, [class*='chip'], span, div")]
         .filter(visible)
         .find((element) => {
           const label = labelOf(element);
-          return label === "음악" || label === "music" || label.includes("음악 삭제") || label.includes("remove music");
+          const rect = element.getBoundingClientRect();
+          const compactChip = rect.width <= 180 && rect.height <= 80;
+          return compactChip && (label === "음악" || label === "music" || label === "🎵 음악" ||
+            label.includes("음악 삭제") || label.includes("remove music"));
         });
       if (marker) return true;
     }
