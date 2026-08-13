@@ -261,6 +261,10 @@ async function waitForNewAudioDownload(job, timeoutMs = 180000) {
     const current = await getActiveJob();
     if (!current || current.jobId !== job.jobId) throw new Error("다른 트랙 작업이 시작되어 다운로드 감시를 종료했습니다.");
     if (current.imported) return { success: true, alreadyImported: true };
+    if (current.pageDownloadImporting) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      continue;
+    }
     const downloads = await chrome.downloads.search({ limit: 50, orderBy: ["-startTime"] });
     const match = downloads.find((download) => !ignoredIds.has(download.id) && audioDownload(download));
     if (match?.state === "complete") {
@@ -372,47 +376,31 @@ chrome.downloads.onChanged.addListener((delta) => {
   if (delta.state?.current !== "complete") return;
   (async () => {
     const job = await getActiveJob();
-    // v0.3+ explicitly polls the post-click download list. Do not race that
-    // deterministic watcher with the legacy ID-based completion handler.
-    if (job?.downloadIdsBeforeClick) return;
-    if (!job || job.pageDownloadId !== delta.id || job.pageDownloadImporting || job.imported) return;
+    if (!job || job.pageDownloadImporting || job.imported) return;
 
     const [download] = await chrome.downloads.search({ id: delta.id });
     if (!download) throw new Error("완료된 Gemini 다운로드 정보를 찾지 못했습니다.");
+    const ignoredIds = new Set(job.downloadIdsBeforeClick || []);
+    const isTrackedDownload = job.pageDownloadId === delta.id ||
+      (job.expectingPageDownloadUntil > Date.now() && !ignoredIds.has(delta.id) && audioDownload(download));
+    if (!isTrackedDownload) return;
+    await setActiveJob({ ...job, pageDownloadId: delta.id, pageDownloadImporting: true, updatedAt: Date.now() });
     if (download.filename) {
-      const localImportUrl = new URL("/api/gemini-music/download-import", job.importUrl).href;
-      const localResponse = await fetch(localImportUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Lofi-Job-Token": job.jobToken },
-        body: JSON.stringify({
-          trackNum: job.trackNum,
-          jobId: job.jobId,
-          jobToken: job.jobToken,
-          title: job.title,
-          prompt: job.prompt,
-          duration: Number(job.duration || job.expectedDuration || 180),
-          downloadPath: download.filename
-        })
-      });
-      const localResult = await localResponse.json().catch(() => ({}));
-      if (localResponse.ok && localResult.success) {
-        await setActiveJob({ ...job, status: "complete", imported: true, track: localResult.track, updatedAt: Date.now() });
-        await sendToSite({ type: "IMPORT_COMPLETE", trackNum: job.trackNum, jobId: job.jobId, track: localResult.track });
-        await sendToSite({ type: "JOB_STATUS", trackNum: job.trackNum, jobId: job.jobId, status: "complete", message: `${localResult.track.name} 자동 삽입이 완료되었습니다.`, error: "" });
-        return;
-      }
+      await importCompletedLocalDownload(job, download);
+      return;
     }
     const mediaUrl = download.finalUrl || download.url;
     if (!validGeminiMediaUrl(mediaUrl)) {
       throw new Error("다운로드는 완료됐지만 Gemini의 최종 음악 주소를 읽지 못했습니다. 다운로드된 파일을 해당 트랙의 ‘파일 꽂기’로 넣어 주세요.");
     }
 
-    await setActiveJob({ ...job, pageDownloadImporting: true, updatedAt: Date.now() });
     await importRemoteResult({
       url: mediaUrl,
       duration: Number(job.duration || job.expectedDuration || 180)
     });
   })().catch(async (error) => {
+    const current = await getActiveJob();
+    if (!current || current.imported || current.status === "complete") return;
     await updateStatus("error", error.message, { error: error.message });
   });
 });
