@@ -131,7 +131,7 @@ export function publicProject(project = readMusicProject()) {
   return { ...project, jobs, trackCount: Object.keys(tracks).length, totalBytes };
 }
 
-export function reserveMusicJob({ trackNum, jobId, jobToken, title, prompt, targetFileName }) {
+export function reserveMusicJob({ trackNum, jobId, jobToken, title, titleKo, prompt, targetFileName }) {
   const trackNumber = normalizeTrackNumber(trackNum);
   if (!jobId || !jobToken || !String(title || "").trim() || !String(prompt || "").trim()) {
     throw new Error("작업 ID, 보안 토큰, 곡 제목, 프롬프트가 모두 필요합니다.");
@@ -160,6 +160,7 @@ export function reserveMusicJob({ trackNum, jobId, jobToken, title, prompt, targ
     jobId: String(jobId),
     jobToken: String(jobToken),
     title: String(title).trim(),
+    titleKo: String(titleKo || previous?.titleKo || "").trim(),
     prompt: String(prompt).trim(),
     targetFileName: String(targetFileName || buildTrackFileName(trackNumber, title)),
     status: "queued",

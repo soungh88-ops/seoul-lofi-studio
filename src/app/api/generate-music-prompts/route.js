@@ -35,12 +35,16 @@ export async function POST(request) {
       - EVERY PROMPT must explicitly include: "3-minute full length instrumental composition, 180 seconds duration".
  
       Generate exactly 20 UNIQUE 3-minute Lofi song prompts following this 20-track album arc.
+      TITLE PAIRING IS STRICT: titleKo and titleEn are the same song title in two languages.
+      titleKo must be Korean for the upper track list. titleEn must be its faithful natural English translation for YouTube SEO chapters and filenames.
+      Never invent a different English title, and never put Korean text in titleEn.
       
       Output ONLY valid raw JSON with key "musicPrompts" array containing 20 objects:
       [
         {
           "trackNumber": 1,
-          "title": "트랙 01: [Short Korean Song Title related to ${topic}]",
+          "titleKo": "트랙 01: [Short Korean Song Title related to ${topic}]",
+          "titleEn": "Track 01: [Natural English translation of titleKo]",
           "bpm": "72 BPM",
           "mood": "Familiar Lofi Entry",
           "promptKo": "[Detailed Korean audio production description following the album arc, specifying which unique Korean instruments and TPO mood is featured]",
@@ -57,7 +61,34 @@ export async function POST(request) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: promptText }] }]
+          contents: [{ parts: [{ text: promptText }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              required: ["musicPrompts"],
+              properties: {
+                musicPrompts: {
+                  type: "ARRAY",
+                  minItems: 20,
+                  maxItems: 20,
+                  items: {
+                    type: "OBJECT",
+                    required: ["trackNumber", "titleKo", "titleEn", "bpm", "mood", "promptKo", "promptEn"],
+                    properties: {
+                      trackNumber: { type: "INTEGER" },
+                      titleKo: { type: "STRING" },
+                      titleEn: { type: "STRING" },
+                      bpm: { type: "STRING" },
+                      mood: { type: "STRING" },
+                      promptKo: { type: "STRING" },
+                      promptEn: { type: "STRING" }
+                    }
+                  }
+                }
+              }
+            }
+          }
         })
       }
     );
@@ -68,15 +99,24 @@ export async function POST(request) {
       const cleanJson = rawText.replace(/^```json/, "").replace(/```$/, "").trim();
       const parsed = JSON.parse(cleanJson);
 
-      if (parsed.musicPrompts && parsed.musicPrompts.length > 0) {
-        return NextResponse.json({ musicPrompts: parsed.musicPrompts });
+      if (Array.isArray(parsed.musicPrompts) && parsed.musicPrompts.length === 20) {
+        const musicPrompts = parsed.musicPrompts.map((item, index) => ({
+          ...item,
+          trackNumber: index + 1,
+          titleKo: String(item.titleKo || item.title || "").trim(),
+          titleEn: String(item.titleEn || "").trim()
+        }));
+        if (musicPrompts.every((item) => item.titleKo && item.titleEn)) {
+          return NextResponse.json({ musicPrompts });
+        }
       }
     }
 
     // Fallback 20 prompts generator if needed
     const fallbackPrompts = Array.from({ length: 20 }, (_, i) => ({
       trackNumber: i + 1,
-      title: `트랙 ${String(i + 1).padStart(2, "0")}: ${topic} - 감성 로파이 파트 ${i + 1}`,
+      titleKo: `트랙 ${String(i + 1).padStart(2, "0")}: ${topic} - 감성 로파이 파트 ${i + 1}`,
+      titleEn: `Track ${String(i + 1).padStart(2, "0")}: Korean Study Lofi Part ${i + 1}`,
       bpm: `${68 + (i % 8)} BPM`,
       mood: "Cozy Korean Night",
       promptKo: `${topic} 주제에 맞춘 ${68 + (i % 8)} BPM 가야금 & 단소 빗소리 432Hz 로파이 음원 트랙 ${i + 1}`,

@@ -521,7 +521,7 @@ export default function Home() {
           if (draft.musicPrompts && Array.isArray(draft.musicPrompts) && draft.musicPrompts.length > 0) {
             setMusicPrompts(draft.musicPrompts.map((prompt) => ({
               ...prompt,
-              title: studyLofiText(prompt.title), titleEn: studyLofiText(prompt.titleEn),
+              titleKo: studyLofiText(prompt.titleKo || prompt.title), titleEn: studyLofiText(prompt.titleEn),
               promptKo: studyLofiText(prompt.promptKo), promptEn: studyLofiText(prompt.promptEn), mood: studyLofiText(prompt.mood)
             })));
           }
@@ -1005,7 +1005,9 @@ export default function Home() {
     }
     const existing = activeProject.jobs?.[String(trackNum)];
     const generatedPrompt = musicPrompts.find((prompt) => prompt.trackNumber === trackNum || prompt.id === trackNum);
-    const lockedTitle = existing?.title || studyLofiText(generatedPrompt?.titleEn || generatedPrompt?.title || title);
+    const sampleTrack = sample20Tracks[trackNum - 1];
+    const lockedTitleKo = existing?.titleKo || studyLofiText(generatedPrompt?.titleKo || generatedPrompt?.title || sampleTrack?.titleKo);
+    const lockedTitle = existing?.title || studyLofiText(generatedPrompt?.titleEn || sampleTrack?.titleEn || title);
     const lockedPrompt = existing?.prompt || studyLofiText(generatedPrompt?.promptEn || LYRIA3_MUSIC_PROMPTS[trackNum - 1]);
     const jobId = crypto.randomUUID();
     const jobToken = `${crypto.randomUUID()}${crypto.randomUUID()}`;
@@ -1020,6 +1022,7 @@ export default function Home() {
           jobId,
           jobToken,
           title: lockedTitle,
+          titleKo: lockedTitleKo,
           prompt: lockedPrompt,
           targetFileName
         })
@@ -1028,7 +1031,7 @@ export default function Home() {
       if (!response.ok || !result.success) throw new Error(result.error || "트랙 작업을 잠그지 못했습니다.");
 
       geminiJobSecretsRef.current[jobId] = jobToken;
-      const lockedJob = { ...result.job, title: lockedTitle, prompt: lockedPrompt, targetFileName, locked: true };
+      const lockedJob = { ...result.job, title: lockedTitle, titleKo: lockedTitleKo, prompt: lockedPrompt, targetFileName, locked: true };
       setGeminiMusicProject((previous) => ({
         ...(previous || {}),
         jobs: { ...(previous?.jobs || {}), [String(trackNum)]: lockedJob }
@@ -1281,7 +1284,7 @@ export default function Home() {
         if (data.musicPrompts && data.musicPrompts.length > 0) {
           setMusicPrompts(data.musicPrompts.map((prompt) => ({
             ...prompt,
-            title: studyLofiText(prompt.title),
+            titleKo: studyLofiText(prompt.titleKo || prompt.title),
             titleEn: studyLofiText(prompt.titleEn),
             promptKo: studyLofiText(prompt.promptKo),
             promptEn: studyLofiText(prompt.promptEn),
@@ -1538,7 +1541,10 @@ export default function Home() {
           const secs = cumulativeSeconds % 60;
           const timestamp = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 
-          const pureEnglishTitle = trackItem.titleEn || `Track ${String(trackNum).padStart(2, "0")}: Korean Lofi Reverie`;
+          const generatedTrack = musicPrompts.find((prompt) => prompt.trackNumber === trackNum || prompt.id === trackNum);
+          const lockedJob = geminiMusicProject?.jobs?.[String(trackNum)];
+          const translatedTitle = lockedJob?.title || generatedTrack?.titleEn || trackItem.titleEn;
+          const pureEnglishTitle = `Track ${String(trackNum).padStart(2, "0")}: ${stripTrackPrefix(translatedTitle || "Korean Lofi Reverie")}`;
           fullDesc += `${timestamp} ${pureEnglishTitle}\n`;
 
           cumulativeSeconds += actualDuration;
@@ -1719,7 +1725,7 @@ export default function Home() {
             if (parsed.updateMusicPrompts && Array.isArray(parsed.updateMusicPrompts)) {
               setMusicPrompts(parsed.updateMusicPrompts.map((prompt) => ({
                 ...prompt,
-                title: studyLofiText(prompt.title), titleEn: studyLofiText(prompt.titleEn),
+                titleKo: studyLofiText(prompt.titleKo || prompt.title), titleEn: studyLofiText(prompt.titleEn),
                 promptKo: studyLofiText(prompt.promptKo), promptEn: studyLofiText(prompt.promptEn), mood: studyLofiText(prompt.mood)
               })));
             }
@@ -3386,8 +3392,8 @@ export default function Home() {
                 const isJobQueued = currentJob?.status === "queued";
                 const isJobBusy = ["opening_gemini", "waiting_login", "selecting_music", "generating", "checking", "importing"].includes(currentJob?.status);
 
-                const displayTitleKo = isPromptLocked ? (sampleTrack.titleKo || promptData?.title || promptData?.titleKo) : studyLofiText(promptData?.title || promptData?.titleKo || sampleTrack.titleKo);
-                const displayTitleEn = isPromptLocked ? (currentJob?.title || sampleTrack.titleEn || promptData?.titleEn) : studyLofiText(promptData?.titleEn || promptData?.title || sampleTrack.titleEn);
+                const displayTitleKo = isPromptLocked ? (currentJob?.titleKo || promptData?.titleKo || promptData?.title || sampleTrack.titleKo) : studyLofiText(promptData?.titleKo || promptData?.title || sampleTrack.titleKo);
+                const displayTitleEn = isPromptLocked ? (currentJob?.title || promptData?.titleEn || sampleTrack.titleEn) : studyLofiText(promptData?.titleEn || sampleTrack.titleEn);
                 const displayPromptKo = editedTrackKoPrompts[trackNum] || (isPromptLocked ? (sampleTrack.defaultPromptKo || promptData?.promptKo) : studyLofiText(promptData?.promptKo || sampleTrack.defaultPromptKo)) || `${sampleTrack.titleKo} 분위기의 공부 집중 국악 로파이 음원`;
 
                 return (
@@ -3418,7 +3424,7 @@ export default function Home() {
                         {hasValidTrack ? `🟢 트랙 ${trackNoStr} 꽂힘` : `⚪ 트랙 ${trackNoStr} 비어있음`}
                       </span>
                       <span style={{ fontSize: "13px", fontWeight: "800", color: isCurrentPlaying ? "#00ff66" : "#ffffff", wordBreak: "break-all" }}>
-                        {displayTitleEn}
+                        {displayTitleKo}
                       </span>
                     </div>
 
