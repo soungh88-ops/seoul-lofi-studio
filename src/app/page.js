@@ -3445,6 +3445,37 @@ export default function Home() {
                       <button
                         type="button"
                         onClick={() => {
+                          if (isPromptLocked || hasValidTrack) return;
+                          setMusicPrompts((previous) => previous.filter((prompt) =>
+                            !(prompt.trackNumber === trackNum || prompt.id === trackNum)
+                          ));
+                          setEditedTrackKoPrompts((previous) => {
+                            const next = { ...previous };
+                            delete next[trackNum];
+                            return next;
+                          });
+                          setGeminiNotice(`트랙 ${trackNoStr}을 기본 제목과 공부 집중용 기본 프롬프트로 복구했습니다.`);
+                        }}
+                        disabled={isPromptLocked || hasValidTrack}
+                        style={{
+                          padding: "4px 8px",
+                          fontSize: "11px",
+                          fontWeight: "800",
+                          background: "rgba(245,158,11,0.14)",
+                          color: "#fcd34d",
+                          border: "1px solid #f59e0b",
+                          borderRadius: "4px",
+                          cursor: isPromptLocked || hasValidTrack ? "not-allowed" : "pointer",
+                          opacity: isPromptLocked || hasValidTrack ? 0.4 : 1,
+                          whiteSpace: "nowrap"
+                        }}
+                      >
+                        ↩️ 기본 프롬프트로 복구
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
                           const lyria3PromptToCopy = currentJob?.prompt || studyLofiText(promptData?.promptEn || LYRIA3_MUSIC_PROMPTS[idx]);
                           
                           handleCopyPrompt(lyria3PromptToCopy, `m_${trackNum}`);
