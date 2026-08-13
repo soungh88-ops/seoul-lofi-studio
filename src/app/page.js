@@ -580,6 +580,7 @@ export default function Home() {
         userSelectedTheme,
         visualPrompts,
         musicPrompts,
+        musicProjectId: geminiMusicProject?.id || "",
         editedTrackKoPrompts,
         customKoreanPrompt,
         customVideoPrompt,
@@ -631,6 +632,7 @@ export default function Home() {
     userSelectedTheme,
     visualPrompts,
     musicPrompts,
+    geminiMusicProject?.id,
     editedTrackKoPrompts,
     customKoreanPrompt,
     customVideoPrompt,
@@ -789,7 +791,24 @@ export default function Home() {
       .catch(err => console.warn("Failed to load saved audio from disk:", err));
     fetch("/api/gemini-music/project", { cache: "no-store" })
       .then((response) => response.json())
-      .then((data) => { if (data.success) setGeminiMusicProject(data.project); })
+      .then((data) => {
+        if (!data.success) return;
+        setGeminiMusicProject(data.project);
+        try {
+          const draft = JSON.parse(localStorage.getItem("lofi_studio_draft_v1") || "{}");
+          if (Array.isArray(draft.musicPrompts) && draft.musicPrompts.length > 0 && draft.musicProjectId !== data.project.id) {
+            setMusicPrompts([]);
+            setEditedTrackKoPrompts({});
+            localStorage.setItem("lofi_studio_draft_v1", JSON.stringify({
+              ...draft,
+              musicProjectId: data.project.id,
+              musicPrompts: [],
+              editedTrackKoPrompts: {}
+            }));
+            setGeminiNotice("새 음악 프로젝트가 시작되어 이전 프로젝트의 음악 기획을 초기화했습니다.");
+          }
+        } catch {}
+      })
       .catch((error) => console.warn("Failed to load Gemini music project:", error));
   }, []);
 
