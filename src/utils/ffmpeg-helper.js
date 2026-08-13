@@ -220,7 +220,7 @@ class FFmpegHelper {
       if (enableNeonDokkaebi && dokkaebiInputIndex !== -1) {
         // The WebM already contains the transparent logo, independent 22-band bars and peak caps.
         const videoIn = baseVideoLabel.startsWith("[") ? baseVideoLabel : `[${baseVideoLabel}]`;
-        filterComplex += `${sep} [${dokkaebiInputIndex}:v]scale=230:230,format=rgba[dok_reactive]`;
+        filterComplex += `${sep} [${dokkaebiInputIndex}:v]scale=180:180,format=rgba[dok_reactive]`;
         filterComplex += `; ${videoIn}[dok_reactive]overlay=40:40:format=auto[v_dok_over]`;
         finalVideoLabel = "[v_dok_over]";
       } else if (dokkaebiInputIndex !== -1) {
