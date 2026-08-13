@@ -133,6 +133,7 @@ export default function Home() {
   const [musicPrompts, setMusicPrompts] = useState([]);
   const [isGeneratingMusicPrompts, setIsGeneratingMusicPrompts] = useState(false);
   const [copiedPromptId, setCopiedPromptId] = useState(null);
+  const [geminiMusicProject, setGeminiMusicProject] = useState(null);
   const [customKoreanPrompt, setCustomKoreanPrompt] = useState(
     "비 내리는 심야, 조선 왕세자의 고즈넉한 동궁(東宮) 마루. 처마 밑으로 빗방울이 은은하게 떨어지고, 비단 등불(자시궁) 아래 정갈한 찻잔과 서책 스크롤이 놓여 있는 100% 아늑한 4K 힐링 국악 로파이 일러스트 배경. (인물 없음, 뿔 없음, 무속 요소 없음)"
   );
@@ -691,7 +692,6 @@ export default function Home() {
   const [customAudioTracks, setCustomAudioTracks] = useState({}); // { 1: { name, data }, 2: ... }
   const [geminiBridgeConnected, setGeminiBridgeConnected] = useState(false);
   const [geminiBridgeVersion, setGeminiBridgeVersion] = useState("");
-  const [geminiMusicProject, setGeminiMusicProject] = useState(null);
   const [geminiNotice, setGeminiNotice] = useState("");
   const geminiJobSecretsRef = useRef({});
   const thumbnailFileInputRef = useRef(null);
