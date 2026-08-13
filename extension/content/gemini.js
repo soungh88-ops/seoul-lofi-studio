@@ -39,7 +39,7 @@
   }
 
   async function status(statusName, message, error = "") {
-    await chrome.runtime.sendMessage({ type: "GEMINI_JOB_STATUS", status: statusName, message, error });
+    await chrome.runtime.sendMessage({ type: "GEMINI_JOB_STATUS", jobId: runningJobId, status: statusName, message, error });
   }
 
   function composer() {
@@ -177,6 +177,19 @@
 
   function generatingNow() {
     return Boolean(findInteractive(["생성 중지", "stop generating", "응답 중지", "stop response"]));
+  }
+
+  async function stopActiveGeneration() {
+    const stopButton = findInteractive(["생성 중지", "stop generating", "응답 중지", "stop response"]);
+    if (!stopButton) return;
+    await status("generating", "기존 Gemini 생성을 중지하고 같은 트랙을 다시 준비합니다.");
+    clickElement(stopButton);
+    const startedAt = Date.now();
+    while (generatingNow() && Date.now() - startedAt < 15000) {
+      await sleep(500);
+    }
+    if (generatingNow()) throw new Error("기존 Gemini 생성을 중지하지 못했습니다. 잠시 후 복구 버튼을 다시 눌러 주세요.");
+    await sleep(1000);
   }
 
   function visibleGenerationError() {
@@ -345,6 +358,7 @@
       const baselineDownloadCount = scanOnly ? 0 : downloadButtons().length;
       if (!scanOnly) {
         await waitForComposer();
+        await stopActiveGeneration();
         await startNewChat();
         await waitForComposer();
         await selectMusicTool();
@@ -353,6 +367,7 @@
       }
       await monitorResult(job, baselineUrls, baselineDownloadCount);
     } catch (error) {
+      if (runningJobId !== job.jobId) return;
       await chrome.runtime.sendMessage({ type: "GEMINI_JOB_ERROR", jobId: job.jobId, error: error.message });
     }
   }

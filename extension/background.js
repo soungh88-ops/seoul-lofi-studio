@@ -243,6 +243,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return { success: true, tabId: tab.id };
       }
       case "GEMINI_JOB_STATUS":
+        if ((await getActiveJob())?.jobId !== message.jobId) return { success: true, ignored: true };
         await updateStatus(message.status, message.message, { error: message.error || "" });
         return { success: true };
       case "GEMINI_IMPORT_COMPLETE": {
@@ -262,6 +263,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return { success: true };
       }
       case "GEMINI_JOB_ERROR":
+        if ((await getActiveJob())?.jobId !== message.jobId) return { success: true, ignored: true };
         await updateStatus("error", message.error || "음악 생성 중 오류가 발생했습니다.", { error: message.error || "" });
         return { success: true };
       default:

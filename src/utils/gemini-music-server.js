@@ -139,12 +139,12 @@ export function reserveMusicJob({ trackNum, jobId, jobToken, title, prompt, targ
 
   const project = readMusicProject();
   const activeJob = Object.values(project.jobs || {}).find((job) => ACTIVE_JOB_STATUSES.has(job.status));
-  // A queued job may have lost its browser bridge when the extension or page
-  // was reloaded. Allow that same locked track to be reserved and sent again.
+  // Starting another track intentionally supersedes a stuck/abandoned browser
+  // job. Keep its locked title and prompt, but do not let it block later tracks.
   if (activeJob && activeJob.jobId !== jobId && activeJob.trackNum !== trackNumber) {
-    const error = new Error(`현재 트랙 ${String(activeJob.trackNum).padStart(2, "0")} 생성이 진행 중입니다.`);
-    error.status = 409;
-    throw error;
+    activeJob.status = "skipped";
+    activeJob.error = `트랙 ${String(trackNumber).padStart(2, "0")} 작업을 시작하여 이전 진행 상태만 종료했습니다.`;
+    activeJob.updatedAt = new Date().toISOString();
   }
 
   const previous = project.jobs[String(trackNumber)];

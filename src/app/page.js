@@ -985,9 +985,27 @@ export default function Home() {
         jobs: { ...(previous?.jobs || {}), [String(trackNum)]: lockedJob }
       }));
       setGeminiNotice(`트랙 ${String(trackNum).padStart(2, "0")} 제목과 프롬프트를 잠갔습니다. Gemini를 여는 중입니다.`);
+      const bridgeRequestId = crypto.randomUUID();
+      const bridgeResponse = new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          window.removeEventListener("message", receiveAcceptance);
+          reject(new Error("확장 프로그램이 30초 안에 작업을 접수하지 않았습니다."));
+        }, 30000);
+        function receiveAcceptance(event) {
+          const payload = event.data;
+          if (event.source !== window || payload?.source !== "seoul-lofi-gemini-extension" ||
+              payload?.type !== "JOB_ACCEPTED" || payload?.requestId !== bridgeRequestId) return;
+          clearTimeout(timeout);
+          window.removeEventListener("message", receiveAcceptance);
+          if (payload.response?.success) resolve(payload.response);
+          else reject(new Error(payload.response?.error || "확장 프로그램이 작업을 거절했습니다."));
+        }
+        window.addEventListener("message", receiveAcceptance);
+      });
       window.postMessage({
         source: "seoul-lofi-studio",
         type: "START_MUSIC_JOB",
+        requestId: bridgeRequestId,
         job: {
           projectId: activeProject.id,
           trackNum,
@@ -1000,7 +1018,27 @@ export default function Home() {
           importUrl: `${window.location.origin}/api/gemini-music/import`
         }
       }, window.location.origin);
+      await bridgeResponse;
+      setGeminiNotice(`트랙 ${String(trackNum).padStart(2, "0")} 작업을 확장 프로그램이 정상 접수했습니다.`);
     } catch (error) {
+      try {
+        await fetch("/api/gemini-music/project", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "status", trackNum, jobId, jobToken, status: "error", error: error.message })
+        });
+        setGeminiMusicProject((previous) => previous ? {
+          ...previous,
+          jobs: {
+            ...(previous.jobs || {}),
+            [String(trackNum)]: {
+              ...(previous.jobs?.[String(trackNum)] || {}),
+              status: "error",
+              error: error.message
+            }
+          }
+        } : previous);
+      } catch {}
       alert(`Gemini 음악 작업을 시작하지 못했습니다: ${error.message}`);
     }
   };
