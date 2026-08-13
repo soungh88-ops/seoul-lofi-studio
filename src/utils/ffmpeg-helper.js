@@ -220,7 +220,7 @@ class FFmpegHelper {
       if (enableNeonDokkaebi && dokkaebiInputIndex !== -1) {
         // The WebM already contains the transparent logo, independent 22-band bars and peak caps.
         const videoIn = baseVideoLabel.startsWith("[") ? baseVideoLabel : `[${baseVideoLabel}]`;
-        filterComplex += `${sep} [${dokkaebiInputIndex}:v]scale=260:260,format=rgba[dok_reactive]`;
+        filterComplex += `${sep} [${dokkaebiInputIndex}:v]scale=170:170,format=rgba[dok_reactive]`;
         filterComplex += `; ${videoIn}[dok_reactive]overlay=40:40:format=auto[v_dok_over]`;
         finalVideoLabel = "[v_dok_over]";
       } else if (dokkaebiInputIndex !== -1) {
@@ -325,7 +325,7 @@ class FFmpegHelper {
         // Overlay the complete transparent reactive sticker in the center of the vertical frame.
         const filterComplex = [
           `[0:v]crop=in_h*9/16:in_h,noise=alls=6:allf=t+u[bg]`,
-          `[1:v]scale=520:-1:flags=lanczos,format=rgba[logo]`,
+          `[1:v]scale=320:-1:flags=lanczos,format=rgba[logo]`,
           `[bg][logo]overlay=(W-w)/2:(H-h)/2`
         ].join(";");
 
