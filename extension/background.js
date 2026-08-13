@@ -1,6 +1,5 @@
 import { GEMINI_TAB_PATTERN, SITE_TAB_PATTERNS, STORAGE_KEYS } from "./shared/protocol.js";
 
-const MAX_JOB_AGE_MS = 30 * 60 * 1000;
 let activeJobCache = null;
 
 async function getActiveJob() {
@@ -109,10 +108,18 @@ async function startJob(job) {
     throw new Error("허용되지 않은 음악 가져오기 주소입니다.");
   }
 
+  // A manual import can complete a track on the site while the extension still
+  // remembers its old waiting/importing state. A newly reserved, explicit job
+  // from the studio must replace that stale extension state so the next track
+  // is not blocked.
   const current = await getActiveJob();
-  if (current && current.jobId !== job.jobId && Date.now() - current.startedAt < MAX_JOB_AGE_MS &&
-      !["complete", "error", "cancelled"].includes(current.status)) {
-    throw new Error(`트랙 ${String(current.trackNum).padStart(2, "0")} 작업이 아직 진행 중입니다.`);
+  if (current && current.jobId !== job.jobId) {
+    await setActiveJob({
+      ...current,
+      status: "superseded",
+      message: `트랙 ${String(job.trackNum).padStart(2, "0")} 새 작업으로 교체되었습니다.`,
+      updatedAt: Date.now()
+    });
   }
 
   const next = {
