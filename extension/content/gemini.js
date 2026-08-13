@@ -147,6 +147,34 @@
     return interactiveElements().filter((element) => /다운로드|download/.test(labelOf(element)));
   }
 
+  async function chooseMp3DownloadOption(timeoutMs = 7000) {
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < timeoutMs) {
+      const candidates = [...document.querySelectorAll(
+        "button, [role='button'], [role='menuitem'], [role='option'], li, mat-option, [data-test-id]"
+      )].filter(visible);
+      const mp3Option = candidates
+        .filter((element) => {
+          const label = labelOf(element);
+          return label.includes("mp3 트랙") || label.includes("mp3 track") ||
+            label.includes("오디오만") || label.includes("audio only");
+        })
+        .sort((left, right) => {
+          const leftLabel = labelOf(left);
+          const rightLabel = labelOf(right);
+          const leftScore = (leftLabel.includes("mp3") ? 0 : 1_000_000) + left.getBoundingClientRect().width * left.getBoundingClientRect().height;
+          const rightScore = (rightLabel.includes("mp3") ? 0 : 1_000_000) + right.getBoundingClientRect().width * right.getBoundingClientRect().height;
+          return leftScore - rightScore;
+        })[0];
+      if (mp3Option) {
+        clickElement(mp3Option);
+        return true;
+      }
+      await sleep(250);
+    }
+    return false;
+  }
+
   function generatingNow() {
     return Boolean(findInteractive(["생성 중지", "stop generating", "응답 중지", "stop response"]));
   }
@@ -267,7 +295,11 @@
       if (!generatingNow() && buttons.length > baselineDownloadCount && !candidate) {
         await chrome.runtime.sendMessage({ type: "GEMINI_PREPARE_PAGE_DOWNLOAD", duration: job.expectedDuration || 180 });
         clickElement(buttons[buttons.length - 1]);
-        await status("importing", "다운로드 완료를 기다리고 있습니다. 완료되면 파일명을 바꾸고 현재 트랙에 자동으로 넣습니다.");
+        const selectedMp3 = await chooseMp3DownloadOption();
+        if (!selectedMp3) {
+          throw new Error("Gemini 다운로드 메뉴에서 ‘오디오만 / MP3 트랙’을 찾지 못했습니다. 메뉴가 열린 화면을 보내 주세요.");
+        }
+        await status("importing", "MP3 트랙을 선택했습니다. 다운로드 완료 후 파일명을 바꾸고 현재 트랙에 자동으로 넣습니다.");
         return;
       }
 
