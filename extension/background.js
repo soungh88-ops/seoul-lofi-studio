@@ -255,23 +255,34 @@ async function importCompletedLocalDownload(job, download) {
 }
 
 async function waitForNewAudioDownload(job, timeoutMs = 180000) {
-  const ignoredIds = new Set(job.downloadIdsBeforeClick || []);
   const startedAt = Date.now();
   while (Date.now() - startedAt < timeoutMs) {
     const current = await getActiveJob();
     if (!current || current.jobId !== job.jobId) throw new Error("다른 트랙 작업이 시작되어 다운로드 감시를 종료했습니다.");
     if (current.imported) return { success: true, alreadyImported: true };
-    if (current.pageDownloadImporting) {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      continue;
+    const recoveryUrl = new URL("/api/gemini-music/download-recovery", current.importUrl).href;
+    const response = await fetch(recoveryUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Lofi-Job-Token": current.jobToken },
+      body: JSON.stringify({
+        action: "recover",
+        trackNum: current.trackNum,
+        jobId: current.jobId,
+        jobToken: current.jobToken,
+        marker: current.downloadFolderMarker,
+        duration: Number(current.duration || current.expectedDuration || 180)
+      })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.success) throw new Error(result.error || `다운로드 폴더 감시 오류 (${response.status})`);
+    if (result.complete) {
+      if (result.track) {
+        await setActiveJob({ ...current, status: "complete", imported: true, track: result.track, updatedAt: Date.now() });
+        await sendToSite({ type: "IMPORT_COMPLETE", trackNum: current.trackNum, jobId: current.jobId, track: result.track });
+        await sendToSite({ type: "JOB_STATUS", trackNum: current.trackNum, jobId: current.jobId, status: "complete", message: `${result.track.name} 자동 삽입이 완료되었습니다.`, error: "" });
+      }
+      return { success: true, track: result.track };
     }
-    const downloads = await chrome.downloads.search({ limit: 50, orderBy: ["-startTime"] });
-    const match = downloads.find((download) => !ignoredIds.has(download.id) && audioDownload(download));
-    if (match?.state === "complete") {
-      const track = await importCompletedLocalDownload(current, match);
-      return { success: true, track };
-    }
-    if (match?.state === "interrupted") throw new Error(`Gemini MP3 다운로드가 중단되었습니다: ${match.error || "알 수 없는 오류"}`);
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   throw new Error("3분 안에 새 MP3 다운로드 완료를 찾지 못했습니다.");
@@ -320,11 +331,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       case "GEMINI_PREPARE_PAGE_DOWNLOAD": {
         const current = await getActiveJob();
         if (current) {
-          const existingDownloads = await chrome.downloads.search({ limit: 100, orderBy: ["-startTime"] });
+          const recoveryUrl = new URL("/api/gemini-music/download-recovery", current.importUrl).href;
+          const snapshotResponse = await fetch(recoveryUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Lofi-Job-Token": current.jobToken },
+            body: JSON.stringify({ action: "snapshot", trackNum: current.trackNum, jobId: current.jobId, jobToken: current.jobToken })
+          });
+          const snapshot = await snapshotResponse.json().catch(() => ({}));
+          if (!snapshotResponse.ok || !snapshot.success) throw new Error(snapshot.error || "다운로드 폴더 감시를 시작하지 못했습니다.");
           await setActiveJob({
             ...current,
             expectingPageDownloadUntil: Date.now() + 180000,
-            downloadIdsBeforeClick: existingDownloads.map((download) => download.id),
+            downloadFolderMarker: snapshot.marker,
             duration: message.duration || current.duration
           });
         }
