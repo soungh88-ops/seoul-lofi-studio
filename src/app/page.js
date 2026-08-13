@@ -35,6 +35,17 @@ const LYRIA3_MUSIC_PROMPTS = [
   "Royal Bedchamber Nocturne Serenade, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 가야금 & 첼로 듀엣, Slow Tempo (55 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music"
 ];
 
+const studyLofiText = (value = "") => String(value)
+  .replace(/deep sleep/gi, "deep focus")
+  .replace(/sleep music/gi, "study and concentration music")
+  .replace(/sleep/gi, "focus")
+  .replace(/slumber/gi, "study")
+  .replace(/bedtime/gi, "reading time")
+  .replace(/깊은 수면/g, "깊은 집중")
+  .replace(/수면을 돕는/g, "집중을 돕는")
+  .replace(/수면 음악/g, "공부 집중 로파이 음악")
+  .replace(/수면/g, "집중");
+
 const GEMINI_STATUS_LABELS = {
   queued: "대기 중",
   opening_gemini: "Gemini 여는 중",
@@ -506,7 +517,13 @@ export default function Home() {
           if (draft.topTrendingTheme) setTopTrendingTheme(draft.topTrendingTheme);
           if (draft.userSelectedTheme) setUserSelectedTheme(draft.userSelectedTheme);
           if (draft.visualPrompts && Array.isArray(draft.visualPrompts) && draft.visualPrompts.length > 0) setVisualPrompts(draft.visualPrompts);
-          if (draft.musicPrompts && Array.isArray(draft.musicPrompts) && draft.musicPrompts.length > 0) setMusicPrompts(draft.musicPrompts);
+          if (draft.musicPrompts && Array.isArray(draft.musicPrompts) && draft.musicPrompts.length > 0) {
+            setMusicPrompts(draft.musicPrompts.map((prompt) => ({
+              ...prompt,
+              title: studyLofiText(prompt.title), titleEn: studyLofiText(prompt.titleEn),
+              promptKo: studyLofiText(prompt.promptKo), promptEn: studyLofiText(prompt.promptEn), mood: studyLofiText(prompt.mood)
+            })));
+          }
           if (draft.editedTrackKoPrompts) setEditedTrackKoPrompts(draft.editedTrackKoPrompts);
           if (draft.customKoreanPrompt) setCustomKoreanPrompt(draft.customKoreanPrompt);
           if (draft.customVideoPrompt) setCustomVideoPrompt(draft.customVideoPrompt);
@@ -969,8 +986,8 @@ export default function Home() {
     }
     const existing = activeProject.jobs?.[String(trackNum)];
     const generatedPrompt = musicPrompts.find((prompt) => prompt.trackNumber === trackNum || prompt.id === trackNum);
-    const lockedTitle = existing?.title || generatedPrompt?.titleEn || generatedPrompt?.title || title;
-    const lockedPrompt = existing?.prompt || generatedPrompt?.promptEn || LYRIA3_MUSIC_PROMPTS[trackNum - 1];
+    const lockedTitle = existing?.title || studyLofiText(generatedPrompt?.titleEn || generatedPrompt?.title || title);
+    const lockedPrompt = existing?.prompt || studyLofiText(generatedPrompt?.promptEn || LYRIA3_MUSIC_PROMPTS[trackNum - 1]);
     const jobId = crypto.randomUUID();
     const jobToken = `${crypto.randomUUID()}${crypto.randomUUID()}`;
     const targetFileName = targetMusicFileName(trackNum, lockedTitle);
@@ -1226,7 +1243,14 @@ export default function Home() {
       if (res.ok) {
         const data = await res.json();
         if (data.musicPrompts && data.musicPrompts.length > 0) {
-          setMusicPrompts(data.musicPrompts);
+          setMusicPrompts(data.musicPrompts.map((prompt) => ({
+            ...prompt,
+            title: studyLofiText(prompt.title),
+            titleEn: studyLofiText(prompt.titleEn),
+            promptKo: studyLofiText(prompt.promptKo),
+            promptEn: studyLofiText(prompt.promptEn),
+            mood: studyLofiText(prompt.mood)
+          })));
           setGeminiNotice(`현재 주제에 맞는 음악 기획 ${data.musicPrompts.length}곡을 적용했습니다. 이미 고정된 트랙은 유지됩니다.`);
         }
       } else {
@@ -1657,7 +1681,11 @@ export default function Home() {
               setMonthCalendar(parsed.updateCalendar);
             }
             if (parsed.updateMusicPrompts && Array.isArray(parsed.updateMusicPrompts)) {
-              setMusicPrompts(parsed.updateMusicPrompts);
+              setMusicPrompts(parsed.updateMusicPrompts.map((prompt) => ({
+                ...prompt,
+                title: studyLofiText(prompt.title), titleEn: studyLofiText(prompt.titleEn),
+                promptKo: studyLofiText(prompt.promptKo), promptEn: studyLofiText(prompt.promptEn), mood: studyLofiText(prompt.mood)
+              })));
             }
             if (parsed.updateVisualPrompts && Array.isArray(parsed.updateVisualPrompts)) {
               setVisualPrompts(parsed.updateVisualPrompts);
@@ -3322,9 +3350,9 @@ export default function Home() {
                 const isJobQueued = currentJob?.status === "queued";
                 const isJobBusy = ["opening_gemini", "waiting_login", "selecting_music", "generating", "checking", "importing"].includes(currentJob?.status);
 
-                const displayTitleKo = isPromptLocked ? (sampleTrack.titleKo || promptData?.title || promptData?.titleKo) : (promptData?.title || promptData?.titleKo || sampleTrack.titleKo);
-                const displayTitleEn = isPromptLocked ? (currentJob?.title || sampleTrack.titleEn || promptData?.titleEn) : (promptData?.titleEn || promptData?.title || sampleTrack.titleEn);
-                const displayPromptKo = editedTrackKoPrompts[trackNum] || (isPromptLocked ? (sampleTrack.defaultPromptKo || promptData?.promptKo) : (promptData?.promptKo || sampleTrack.defaultPromptKo)) || `${sampleTrack.titleKo} 분위기의 힐링 국악 로파이 음원`;
+                const displayTitleKo = isPromptLocked ? (sampleTrack.titleKo || promptData?.title || promptData?.titleKo) : studyLofiText(promptData?.title || promptData?.titleKo || sampleTrack.titleKo);
+                const displayTitleEn = isPromptLocked ? (currentJob?.title || sampleTrack.titleEn || promptData?.titleEn) : studyLofiText(promptData?.titleEn || promptData?.title || sampleTrack.titleEn);
+                const displayPromptKo = editedTrackKoPrompts[trackNum] || (isPromptLocked ? (sampleTrack.defaultPromptKo || promptData?.promptKo) : studyLofiText(promptData?.promptKo || sampleTrack.defaultPromptKo)) || `${sampleTrack.titleKo} 분위기의 공부 집중 국악 로파이 음원`;
 
                 return (
                   <div 
@@ -3417,7 +3445,7 @@ export default function Home() {
                       <button
                         type="button"
                         onClick={() => {
-                          const lyria3PromptToCopy = currentJob?.prompt || LYRIA3_MUSIC_PROMPTS[idx];
+                          const lyria3PromptToCopy = currentJob?.prompt || studyLofiText(promptData?.promptEn || LYRIA3_MUSIC_PROMPTS[idx]);
                           
                           handleCopyPrompt(lyria3PromptToCopy, `m_${trackNum}`);
                           alert(`✅ [${displayTitleEn}] 총감독님 전용 Lyria3 음악 프롬프트가 복사되었습니다!\n\n📋 복사된 프롬프트:\n"${lyria3PromptToCopy}"`);
