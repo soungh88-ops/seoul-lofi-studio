@@ -385,6 +385,13 @@
     if (message?.type === "GEMINI_RECHECK_MUSIC_JOB") {
       runJob(message.job, true);
       sendResponse({ success: true });
+      return;
+    }
+    if (message?.type === "GEMINI_STOP_ACTIVE_JOB") {
+      runningJobId = null;
+      const stopButton = findInteractive(["생성 중지", "stop generating", "응답 중지", "stop response"]);
+      if (stopButton) clickElement(stopButton);
+      sendResponse({ success: true });
     }
   });
 })();

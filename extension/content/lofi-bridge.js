@@ -27,6 +27,7 @@
     if (data.type === "PING") relay({ type: "LOFI_BRIDGE_PING" }, "BRIDGE_READY", data.requestId);
     if (data.type === "START_MUSIC_JOB") relay({ type: "LOFI_START_MUSIC_JOB", job: data.job }, "JOB_ACCEPTED", data.requestId);
     if (data.type === "RECHECK_MUSIC_JOB") relay({ type: "LOFI_RECHECK_MUSIC_JOB" }, "RECHECK_ACCEPTED");
+    if (data.type === "RESET_MUSIC_BRIDGE") relay({ type: "LOFI_RESET_MUSIC_BRIDGE" }, "BRIDGE_RESET");
     if (data.type === "CLEANUP_DOWNLOADS") relay({ type: "LOFI_CLEANUP_DOWNLOADS" }, "DOWNLOADS_CLEANED");
   });
 

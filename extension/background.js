@@ -236,6 +236,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return startJob(message.job);
       case "LOFI_RECHECK_MUSIC_JOB":
         return retryScan();
+      case "LOFI_RESET_MUSIC_BRIDGE": {
+        const previous = await getActiveJob();
+        activeJobCache = null;
+        await chrome.storage.local.remove(STORAGE_KEYS.activeJob);
+        const tabs = await chrome.tabs.query({ url: GEMINI_TAB_PATTERN });
+        await Promise.allSettled(tabs.map((tab) => chrome.tabs.sendMessage(tab.id, { type: "GEMINI_STOP_ACTIVE_JOB" })));
+        return { success: true, trackNum: previous?.trackNum || null };
+      }
       case "LOFI_CLEANUP_DOWNLOADS":
         return cleanupDownloads();
       case "OPEN_GEMINI": {

@@ -192,6 +192,19 @@ export function updateMusicJob({ trackNum, jobId, jobToken, status, error = "" }
   return job;
 }
 
+export function resetActiveMusicJob() {
+  const project = readMusicProject();
+  const activeJob = Object.values(project.jobs || {}).find((job) => ACTIVE_JOB_STATUSES.has(job.status));
+  if (activeJob) {
+    activeJob.status = "skipped";
+    activeJob.error = "사용자가 브리지만 초기화했습니다. 제목·프롬프트·완성 파일은 유지됩니다.";
+    activeJob.updatedAt = new Date().toISOString();
+    project.updatedAt = activeJob.updatedAt;
+    writeJson(PROJECT_PATH, project);
+  }
+  return { project, trackNum: activeJob?.trackNum || null };
+}
+
 function resolveInside(root, relativePath) {
   const resolvedRoot = path.resolve(root);
   const resolved = path.resolve(root, relativePath);

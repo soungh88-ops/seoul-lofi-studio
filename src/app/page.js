@@ -777,6 +777,18 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    const refreshBridgeProject = async () => {
+      try {
+        const response = await fetch("/api/gemini-music/project", { cache: "no-store" });
+        const data = await response.json();
+        if (response.ok && data.success) setGeminiMusicProject(data.project);
+      } catch {}
+    };
+    const timer = setInterval(refreshBridgeProject, 2000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
     const updateServerStatus = async (payload) => {
       const jobToken = geminiJobSecretsRef.current[payload.jobId];
       if (!jobToken) return;
@@ -1047,6 +1059,23 @@ export default function Home() {
     if (!geminiBridgeConnected) return;
     window.postMessage({ source: "seoul-lofi-studio", type: "RECHECK_MUSIC_JOB" }, window.location.origin);
     setGeminiNotice("현재 Gemini 화면에서 완성된 음악을 다시 검사하고 있습니다.");
+  };
+
+  const handleResetGeminiBridge = async () => {
+    try {
+      const response = await fetch("/api/gemini-music/project", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset_bridge" })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "브리지 상태를 초기화하지 못했습니다.");
+      setGeminiMusicProject(result.project);
+      window.postMessage({ source: "seoul-lofi-studio", type: "RESET_MUSIC_BRIDGE" }, window.location.origin);
+      setGeminiNotice("브리지 초기화 완료 · 음악 파일과 고정 프롬프트는 그대로 유지됩니다. 원하는 트랙을 선택하세요.");
+    } catch (error) {
+      alert(`브리지 초기화 실패: ${error.message}`);
+    }
   };
 
   const handleResetMusicProject = async () => {
@@ -1780,6 +1809,15 @@ export default function Home() {
       </div>
     );
   }
+
+  const bridgeJobs = Object.values(geminiMusicProject?.jobs || {});
+  const bridgeActiveJob = bridgeJobs.find((job) =>
+    ["queued", "opening_gemini", "waiting_login", "selecting_music", "generating", "checking", "importing"].includes(job.status)
+  );
+  const bridgeLatestJob = [...bridgeJobs].sort((left, right) =>
+    String(right.updatedAt || "").localeCompare(String(left.updatedAt || ""))
+  )[0];
+  const bridgeDisplayJob = bridgeActiveJob || bridgeLatestJob;
 
   return (
     <div style={{ padding: "40px 20px", maxWidth: "1400px", margin: "0 auto", position: "relative" }}>
@@ -3063,17 +3101,48 @@ export default function Home() {
                     한 곡씩 생성하며 트랙 번호·제목·프롬프트를 잠급니다. 실제 파일명도 <strong>Track_01_곡제목</strong>으로 저장됩니다.
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleResetMusicProject}
-                  style={{ padding: "7px 10px", borderRadius: "7px", border: "1px solid #fb7185", background: "rgba(190,24,93,0.18)", color: "#fda4af", fontSize: "11px", fontWeight: "900", cursor: "pointer" }}
-                >
-                  🧹 이전 작업 정리 후 새 작업
-                </button>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={handleResetGeminiBridge}
+                    style={{ padding: "7px 10px", borderRadius: "7px", border: "1px solid #f59e0b", background: "rgba(245,158,11,0.16)", color: "#fcd34d", fontSize: "11px", fontWeight: "900", cursor: "pointer" }}
+                  >
+                    🔄 브리지 초기화
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetMusicProject}
+                    style={{ padding: "7px 10px", borderRadius: "7px", border: "1px solid #fb7185", background: "rgba(190,24,93,0.18)", color: "#fda4af", fontSize: "11px", fontWeight: "900", cursor: "pointer" }}
+                  >
+                    🧹 이전 작업 정리 후 새 작업
+                  </button>
+                </div>
               </div>
               <div style={{ marginTop: "8px", fontSize: "11px", color: "#94a3b8" }}>
                 현재 작업: {geminiMusicProject?.createdAt ? new Date(geminiMusicProject.createdAt).toLocaleString("ko-KR") : "불러오는 중"} · 저장 음악 {Object.keys(customAudioTracks).length}/20곡
                 {geminiMusicProject?.totalBytes ? ` · ${(geminiMusicProject.totalBytes / 1024 / 1024).toFixed(1)}MB` : ""}
+              </div>
+              <div style={{
+                marginTop: "8px",
+                padding: "9px 10px",
+                borderRadius: "7px",
+                border: `1px solid ${bridgeActiveJob ? "#22d3ee" : bridgeDisplayJob?.status === "error" ? "#fb7185" : "rgba(255,255,255,0.18)"}`,
+                background: bridgeActiveJob ? "rgba(8,145,178,0.16)" : bridgeDisplayJob?.status === "error" ? "rgba(190,24,93,0.15)" : "rgba(0,0,0,0.32)",
+                color: "#f8fafc",
+                fontSize: "12px",
+                fontWeight: "800"
+              }}>
+                {bridgeDisplayJob ? (
+                  <>
+                    브리지 현재 상태: 트랙 {String(bridgeDisplayJob.trackNum).padStart(2, "0")} · {GEMINI_STATUS_LABELS[bridgeDisplayJob.status] || bridgeDisplayJob.status}
+                    <span style={{ marginLeft: "8px", color: "#94a3b8", fontWeight: "600" }}>
+                      마지막 갱신 {bridgeDisplayJob.updatedAt ? new Date(bridgeDisplayJob.updatedAt).toLocaleTimeString("ko-KR") : "-"}
+                    </span>
+                    {bridgeDisplayJob.error && (
+                      <div style={{ marginTop: "5px", color: "#fda4af", fontWeight: "700" }}>{bridgeDisplayJob.error}</div>
+                    )}
+                  </>
+                ) : "브리지 현재 상태: 대기 중 · 생성할 트랙을 선택하세요."}
               </div>
               {geminiNotice && (
                 <div style={{ marginTop: "8px", padding: "7px 9px", borderRadius: "6px", background: "rgba(0,0,0,0.35)", color: "#e2e8f0", fontSize: "11px", whiteSpace: "pre-wrap" }}>

@@ -3,6 +3,7 @@ import {
   publicProject,
   readMusicProject,
   reserveMusicJob,
+  resetActiveMusicJob,
   resetMusicProject,
   updateMusicJob
 } from "../../../../utils/gemini-music-server";
@@ -26,6 +27,10 @@ export async function POST(request) {
     if (body.action === "status") {
       const job = updateMusicJob(body);
       return json({ success: true, job: { ...job, jobToken: undefined } });
+    }
+    if (body.action === "reset_bridge") {
+      const result = resetActiveMusicJob();
+      return json({ success: true, trackNum: result.trackNum, project: publicProject(result.project) });
     }
     if (body.action === "reset") {
       const result = resetMusicProject();
