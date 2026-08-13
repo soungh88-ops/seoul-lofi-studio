@@ -25,7 +25,8 @@ export async function POST(request) {
         * String Instruments: 가야금 (Gayageum), 거문고 (Geomungo), 해금 (Haegeum), 아쟁 (Ajaeng), 양금 (Yanggeum)
         * Wind Instruments: 대금 (Daegeum), 단소 (Danso), 피리 (Piri), 태평소 (Taepyeongso), 소금 (Sogeum)
         * Percussion Instruments (crucial for beats): 장구 (Janggu), 북 (Buk), 꽹과리 (Kkwaenggwari), 징 (Jing), 편종 (Pyeonjong)
-      - TPO THEME DIVERSITY: Instead of making all 20 tracks "slow study lofi", partition the 20 tracks into diverse tempos and moods (e.g. upbeat coding chillhop, fast midnight synthwave drive, relaxing morning walk, cozy tea-time acoustic jazz lofi, and deep healing sleep waves).
+      - STUDY/FOCUS CONSISTENCY: The user topic is a study-lofi album. Every track must support studying, reading, coding, or concentration. Keep variety in instruments and energy, but never turn any track into sleep music.
+      - FORBIDDEN WORDS AND INTENT: Do not use "sleep", "deep sleep", "slumber", "bedtime", or music intended to make the listener fall asleep. Prefer "study", "focus", "concentration", "reading", and "productive calm".
       - 20-TRACK STORYTELLING ARC:
         * Tracks 1-4 (Phase 1): Familiar Warm Entry (Soft melody + smooth chillhop beat).
         * Tracks 5-10 (Phase 2): Subtle Fusion (Enriched harmonic layers and main theme melodies).

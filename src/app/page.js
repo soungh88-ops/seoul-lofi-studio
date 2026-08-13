@@ -968,8 +968,9 @@ export default function Home() {
       setGeminiMusicProject(activeProject);
     }
     const existing = activeProject.jobs?.[String(trackNum)];
-    const lockedTitle = existing?.title || title;
-    const lockedPrompt = existing?.prompt || LYRIA3_MUSIC_PROMPTS[trackNum - 1];
+    const generatedPrompt = musicPrompts.find((prompt) => prompt.trackNumber === trackNum || prompt.id === trackNum);
+    const lockedTitle = existing?.title || generatedPrompt?.titleEn || generatedPrompt?.title || title;
+    const lockedPrompt = existing?.prompt || generatedPrompt?.promptEn || LYRIA3_MUSIC_PROMPTS[trackNum - 1];
     const jobId = crypto.randomUUID();
     const jobToken = `${crypto.randomUUID()}${crypto.randomUUID()}`;
     const targetFileName = targetMusicFileName(trackNum, lockedTitle);
@@ -1209,10 +1210,13 @@ export default function Home() {
 
   const fetchAiMusicPrompts = async (topicText) => {
     setIsGeneratingMusicPrompts(true);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
     try {
       const res = await fetch(`/api/generate-music-prompts?t=${Date.now()}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           topic: topicText || topTrendingTheme.title,
           modelName: selectedGeminiModel,
@@ -1223,11 +1227,17 @@ export default function Home() {
         const data = await res.json();
         if (data.musicPrompts && data.musicPrompts.length > 0) {
           setMusicPrompts(data.musicPrompts);
+          setGeminiNotice(`현재 주제에 맞는 음악 기획 ${data.musicPrompts.length}곡을 적용했습니다. 이미 고정된 트랙은 유지됩니다.`);
         }
+      } else {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `음악 기획 요청 오류 (${res.status})`);
       }
     } catch (e) {
       console.error("Failed to fetch music prompts:", e);
+      alert(e.name === "AbortError" ? "음악 기획 생성이 60초를 초과했습니다. 다시 눌러 주세요." : `음악 기획 생성 실패: ${e.message}`);
     } finally {
+      clearTimeout(timeout);
       setIsGeneratingMusicPrompts(false);
     }
   };
@@ -3312,9 +3322,9 @@ export default function Home() {
                 const isJobQueued = currentJob?.status === "queued";
                 const isJobBusy = ["opening_gemini", "waiting_login", "selecting_music", "generating", "checking", "importing"].includes(currentJob?.status);
 
-                const displayTitleKo = sampleTrack.titleKo || promptData?.title || promptData?.titleKo;
-                const displayTitleEn = sampleTrack.titleEn || promptData?.titleEn;
-                const displayPromptKo = editedTrackKoPrompts[trackNum] || sampleTrack.defaultPromptKo || promptData?.promptKo || `${sampleTrack.titleKo} 분위기의 힐링 국악 로파이 음원`;
+                const displayTitleKo = isPromptLocked ? (sampleTrack.titleKo || promptData?.title || promptData?.titleKo) : (promptData?.title || promptData?.titleKo || sampleTrack.titleKo);
+                const displayTitleEn = isPromptLocked ? (currentJob?.title || sampleTrack.titleEn || promptData?.titleEn) : (promptData?.titleEn || promptData?.title || sampleTrack.titleEn);
+                const displayPromptKo = editedTrackKoPrompts[trackNum] || (isPromptLocked ? (sampleTrack.defaultPromptKo || promptData?.promptKo) : (promptData?.promptKo || sampleTrack.defaultPromptKo)) || `${sampleTrack.titleKo} 분위기의 힐링 국악 로파이 음원`;
 
                 return (
                   <div 
