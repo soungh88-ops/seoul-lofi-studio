@@ -503,16 +503,44 @@ export default function Home() {
           if (draft.userMediaUrl) setUserMediaUrl(draft.userMediaUrl);
           if (draft.userMediaType) setUserMediaType(draft.userMediaType);
           if (draft.userMediaName) setUserMediaName(draft.userMediaName);
-          // Always ensure topTrendingTheme is refreshed with today's real weekday theme on load
-          setTopTrendingTheme(getTodayThemeObj(initialCalendar));
+          if (draft.topTrendingTheme) setTopTrendingTheme(draft.topTrendingTheme);
+          if (draft.userSelectedTheme) setUserSelectedTheme(draft.userSelectedTheme);
           if (draft.visualPrompts && Array.isArray(draft.visualPrompts) && draft.visualPrompts.length > 0) setVisualPrompts(draft.visualPrompts);
           if (draft.musicPrompts && Array.isArray(draft.musicPrompts) && draft.musicPrompts.length > 0) setMusicPrompts(draft.musicPrompts);
-          if (draft.targetDurationHours) setTargetDurationHours(draft.targetDurationHours);
-          if (draft.trackDurationMinutes) setTrackDurationMinutes(draft.trackDurationMinutes);
+          if (draft.editedTrackKoPrompts) setEditedTrackKoPrompts(draft.editedTrackKoPrompts);
+          if (draft.customKoreanPrompt) setCustomKoreanPrompt(draft.customKoreanPrompt);
+          if (draft.customVideoPrompt) setCustomVideoPrompt(draft.customVideoPrompt);
+          if (draft.targetDurationHours !== undefined) setTargetDurationHours(draft.targetDurationHours);
+          if (draft.trackDurationMinutes !== undefined) setTrackDurationMinutes(draft.trackDurationMinutes);
+          if (draft.masterVolume !== undefined) setMasterVolume(draft.masterVolume);
+          if (draft.isTestMode !== undefined) setIsTestMode(draft.isTestMode);
           if (draft.eqStyle) setEqStyle(draft.eqStyle);
           if (draft.eqColor) setEqColor(draft.eqColor);
+          if (draft.eqPosition) setEqPosition(draft.eqPosition);
+          if (draft.enableCameraBreathing !== undefined) setEnableCameraBreathing(draft.enableCameraBreathing);
+          if (draft.enableRainParticles !== undefined) setEnableRainParticles(draft.enableRainParticles);
+          if (draft.enableDayToNight !== undefined) setEnableDayToNight(draft.enableDayToNight);
+          if (draft.enableFilmGrain !== undefined) setEnableFilmGrain(draft.enableFilmGrain);
+          if (draft.enableSmartTitle !== undefined) setEnableSmartTitle(draft.enableSmartTitle);
+          if (draft.enableNeonDokkaebi !== undefined) setEnableNeonDokkaebi(draft.enableNeonDokkaebi);
+          if (draft.enableCrossfadeTransition !== undefined) setEnableCrossfadeTransition(draft.enableCrossfadeTransition);
+          if (draft.showHookingTitle !== undefined) setShowHookingTitle(draft.showHookingTitle);
+          if (draft.hookingTitleText !== undefined) setHookingTitleText(draft.hookingTitleText);
+          if (draft.hookingTextColor) setHookingTextColor(draft.hookingTextColor);
+          if (draft.hookingFontSize !== undefined) setHookingFontSize(draft.hookingFontSize);
+          if (draft.mascotKoDesc) setMascotKoDesc(draft.mascotKoDesc);
+          if (draft.mascotEnPrompt) setMascotEnPrompt(draft.mascotEnPrompt);
+          if (draft.pinnedComment) setPinnedComment(draft.pinnedComment);
+          if (draft.thumbnailMode) setThumbnailMode(draft.thumbnailMode);
+          if (draft.customThumbnailUrl) setCustomThumbnailUrl(draft.customThumbnailUrl);
+          if (draft.showDokkaebiBadge !== undefined) setShowDokkaebiBadge(draft.showDokkaebiBadge);
           if (draft.customBrandName) setCustomBrandName(draft.customBrandName);
           if (draft.thumbnailBadgeText) setThumbnailBadgeText(draft.thumbnailBadgeText);
+          if (draft.currentProjectType) setCurrentProjectType(draft.currentProjectType);
+          if (draft.privacyStatus) setPrivacyStatus(draft.privacyStatus);
+          if (draft.selectedDokkaebiId) setSelectedDokkaebiId(draft.selectedDokkaebiId);
+          if (draft.generated3PartTitle) setGenerated3PartTitle(draft.generated3PartTitle);
+          if (draft.generated9StepDesc) setGenerated9StepDesc(draft.generated9StepDesc);
         }
       } catch (e) {
         console.warn("Failed to restore draft from localStorage:", e);
@@ -532,14 +560,43 @@ export default function Home() {
         userMediaType,
         userMediaName,
         topTrendingTheme,
+        userSelectedTheme,
         visualPrompts,
         musicPrompts,
+        editedTrackKoPrompts,
+        customKoreanPrompt,
+        customVideoPrompt,
         targetDurationHours,
         trackDurationMinutes,
+        masterVolume,
+        isTestMode,
         eqStyle,
         eqColor,
+        eqPosition,
+        enableCameraBreathing,
+        enableRainParticles,
+        enableDayToNight,
+        enableFilmGrain,
+        enableSmartTitle,
+        enableNeonDokkaebi,
+        enableCrossfadeTransition,
+        showHookingTitle,
+        hookingTitleText,
+        hookingTextColor,
+        hookingFontSize,
+        mascotKoDesc,
+        mascotEnPrompt,
+        pinnedComment,
+        thumbnailMode,
+        customThumbnailUrl,
+        showDokkaebiBadge,
         customBrandName,
-        thumbnailBadgeText
+        thumbnailBadgeText,
+        currentProjectType,
+        privacyStatus,
+        selectedDokkaebiId,
+        generated3PartTitle,
+        generated9StepDesc
       };
       localStorage.setItem("lofi_studio_draft_v1", JSON.stringify(draft));
     } catch (e) {
@@ -554,14 +611,43 @@ export default function Home() {
     userMediaType,
     userMediaName,
     topTrendingTheme,
+    userSelectedTheme,
     visualPrompts,
     musicPrompts,
+    editedTrackKoPrompts,
+    customKoreanPrompt,
+    customVideoPrompt,
     targetDurationHours,
     trackDurationMinutes,
+    masterVolume,
+    isTestMode,
     eqStyle,
     eqColor,
+    eqPosition,
+    enableCameraBreathing,
+    enableRainParticles,
+    enableDayToNight,
+    enableFilmGrain,
+    enableSmartTitle,
+    enableNeonDokkaebi,
+    enableCrossfadeTransition,
+    showHookingTitle,
+    hookingTitleText,
+    hookingTextColor,
+    hookingFontSize,
+    mascotKoDesc,
+    mascotEnPrompt,
+    pinnedComment,
+    thumbnailMode,
+    customThumbnailUrl,
+    showDokkaebiBadge,
     customBrandName,
-    thumbnailBadgeText
+    thumbnailBadgeText,
+    currentProjectType,
+    privacyStatus,
+    selectedDokkaebiId,
+    generated3PartTitle,
+    generated9StepDesc
   ]);
 
 
