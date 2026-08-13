@@ -267,7 +267,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return importRemoteResult(message);
       case "GEMINI_PREPARE_PAGE_DOWNLOAD": {
         const current = await getActiveJob();
-        if (current) await setActiveJob({ ...current, expectingPageDownloadUntil: Date.now() + 15000, duration: message.duration || current.duration });
+        if (current) await setActiveJob({ ...current, expectingPageDownloadUntil: Date.now() + 120000, duration: message.duration || current.duration });
         return { success: true };
       }
       case "GEMINI_JOB_ERROR":
@@ -286,7 +286,8 @@ chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
     const job = await getActiveJob();
     const isExpected = job && job.expectingPageDownloadUntil > Date.now();
     const fromGemini = /gemini\.google\.com|googleusercontent\.com|^blob:https:\/\/gemini\.google\.com/i.test(`${item.url} ${item.referrer || ""}`);
-    if (!isExpected || !fromGemini) {
+    const looksLikeAudio = /\.(mp3|wav|m4a|aac|ogg|flac|webm)(\?|$)/i.test(`${item.filename || ""} ${item.url || ""}`);
+    if (!isExpected || (!fromGemini && !looksLikeAudio)) {
       suggest();
       return;
     }
