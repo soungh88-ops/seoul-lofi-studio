@@ -1096,6 +1096,23 @@ export default function Home() {
     }
   };
 
+  const handleUnlockMusicTrack = async (trackNum) => {
+    if (!confirm(`트랙 ${String(trackNum).padStart(2, "0")}의 제목·프롬프트 잠금만 풀까요?\n\n현재 MP3 파일은 그대로 유지됩니다.`)) return;
+    try {
+      const response = await fetch("/api/gemini-music/project", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "unlock_track", trackNum })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "트랙 잠금을 풀지 못했습니다.");
+      setGeminiMusicProject(result.project);
+      setGeminiNotice(`트랙 ${String(trackNum).padStart(2, "0")} 프롬프트 잠금을 풀었습니다. MP3 파일은 유지됩니다.`);
+    } catch (error) {
+      alert(`프롬프트 잠금 해제 실패: ${error.message}`);
+    }
+  };
+
   const handleResetMusicProject = async () => {
     const trackCount = Object.keys(customAudioTracks).length;
     const sizeMb = ((geminiMusicProject?.totalBytes || 0) / 1024 / 1024).toFixed(1);
@@ -3442,10 +3459,24 @@ export default function Home() {
                         {isPromptLocked ? "🔒 프롬프트 고정" : "🔍 한글 연출 확인"}
                       </button>
 
+                      {isPromptLocked && (
+                        <button
+                          type="button"
+                          onClick={() => handleUnlockMusicTrack(trackNum)}
+                          style={{
+                            padding: "4px 8px", fontSize: "11px", fontWeight: "800",
+                            background: "rgba(34,197,94,0.14)", color: "#86efac",
+                            border: "1px solid #22c55e", borderRadius: "4px", cursor: "pointer", whiteSpace: "nowrap"
+                          }}
+                        >
+                          🔓 프롬프트 잠금 풀기
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => {
-                          if (isPromptLocked || hasValidTrack) return;
+                          if (isPromptLocked) return;
                           setMusicPrompts((previous) => previous.filter((prompt) =>
                             !(prompt.trackNumber === trackNum || prompt.id === trackNum)
                           ));
@@ -3456,7 +3487,7 @@ export default function Home() {
                           });
                           setGeminiNotice(`트랙 ${trackNoStr}을 기본 제목과 공부 집중용 기본 프롬프트로 복구했습니다.`);
                         }}
-                        disabled={isPromptLocked || hasValidTrack}
+                        disabled={isPromptLocked}
                         style={{
                           padding: "4px 8px",
                           fontSize: "11px",
@@ -3465,8 +3496,8 @@ export default function Home() {
                           color: "#fcd34d",
                           border: "1px solid #f59e0b",
                           borderRadius: "4px",
-                          cursor: isPromptLocked || hasValidTrack ? "not-allowed" : "pointer",
-                          opacity: isPromptLocked || hasValidTrack ? 0.4 : 1,
+                          cursor: isPromptLocked ? "not-allowed" : "pointer",
+                          opacity: isPromptLocked ? 0.4 : 1,
                           whiteSpace: "nowrap"
                         }}
                       >

@@ -5,6 +5,7 @@ import {
   reserveMusicJob,
   resetActiveMusicJob,
   resetMusicProject,
+  unlockMusicTrack,
   updateMusicJob
 } from "../../../../utils/gemini-music-server";
 
@@ -31,6 +32,10 @@ export async function POST(request) {
     if (body.action === "reset_bridge") {
       const result = resetActiveMusicJob();
       return json({ success: true, trackNum: result.trackNum, project: publicProject(result.project) });
+    }
+    if (body.action === "unlock_track") {
+      const result = unlockMusicTrack(body.trackNum);
+      return json({ success: true, unlocked: result.unlocked, project: publicProject(result.project) });
     }
     if (body.action === "reset") {
       const result = resetMusicProject();

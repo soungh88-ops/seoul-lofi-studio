@@ -205,6 +205,22 @@ export function resetActiveMusicJob() {
   return { project, trackNum: activeJob?.trackNum || null };
 }
 
+export function unlockMusicTrack(trackNum) {
+  const trackNumber = normalizeTrackNumber(trackNum);
+  const project = readMusicProject();
+  const job = project.jobs[String(trackNumber)];
+  if (!job) return { project, unlocked: false };
+  if (ACTIVE_JOB_STATUSES.has(job.status)) {
+    const error = new Error("진행 중인 트랙은 브리지 초기화 후 잠금을 풀어 주세요.");
+    error.status = 409;
+    throw error;
+  }
+  delete project.jobs[String(trackNumber)];
+  project.updatedAt = new Date().toISOString();
+  writeJson(PROJECT_PATH, project);
+  return { project, unlocked: true };
+}
+
 function resolveInside(root, relativePath) {
   const resolvedRoot = path.resolve(root);
   const resolved = path.resolve(root, relativePath);
