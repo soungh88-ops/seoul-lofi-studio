@@ -3202,7 +3202,8 @@ export default function Home() {
                 const isCurrentPlaying = activeTrackIndex === idx;
                 const currentJob = geminiMusicProject?.jobs?.[String(trackNum)];
                 const isPromptLocked = Boolean(currentJob?.locked);
-                const isJobBusy = ["queued", "opening_gemini", "waiting_login", "selecting_music", "generating", "checking", "importing"].includes(currentJob?.status);
+                const isJobQueued = currentJob?.status === "queued";
+                const isJobBusy = ["opening_gemini", "waiting_login", "selecting_music", "generating", "checking", "importing"].includes(currentJob?.status);
 
                 const displayTitleKo = sampleTrack.titleKo || promptData?.title || promptData?.titleKo;
                 const displayTitleEn = sampleTrack.titleEn || promptData?.titleEn;
@@ -3336,7 +3337,13 @@ export default function Home() {
                           whiteSpace: "nowrap"
                         }}
                       >
-                        {isJobBusy ? `⏳ ${GEMINI_STATUS_LABELS[currentJob.status] || "진행 중"}` : currentJob?.status === "error" || hasValidTrack ? "🔁 같은 트랙 재생성" : "🎵 Gemini 음악 생성"}
+                        {isJobBusy
+                          ? `⏳ ${GEMINI_STATUS_LABELS[currentJob.status] || "진행 중"}`
+                          : isJobQueued
+                            ? "🔁 Gemini로 다시 전송"
+                            : currentJob?.status === "error" || hasValidTrack
+                              ? "🔁 같은 트랙 재생성"
+                              : "🎵 Gemini 음악 생성"}
                       </button>
 
                       {currentJob?.status === "error" && (
