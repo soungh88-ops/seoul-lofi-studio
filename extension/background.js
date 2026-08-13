@@ -279,6 +279,35 @@ chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
       conflictAction: "overwrite"
     });
     await rememberDownload(item.id);
+    await setActiveJob({
+      ...job,
+      pageDownloadId: item.id,
+      pageDownloadStartedAt: Date.now(),
+      pageDownloadImporting: false
+    });
   })().catch(() => suggest());
   return true;
+});
+
+chrome.downloads.onChanged.addListener((delta) => {
+  if (delta.state?.current !== "complete") return;
+  (async () => {
+    const job = await getActiveJob();
+    if (!job || job.pageDownloadId !== delta.id || job.pageDownloadImporting || job.imported) return;
+
+    const [download] = await chrome.downloads.search({ id: delta.id });
+    if (!download) throw new Error("완료된 Gemini 다운로드 정보를 찾지 못했습니다.");
+    const mediaUrl = download.finalUrl || download.url;
+    if (!validGeminiMediaUrl(mediaUrl)) {
+      throw new Error("다운로드는 완료됐지만 Gemini의 최종 음악 주소를 읽지 못했습니다. 다운로드된 파일을 해당 트랙의 ‘파일 꽂기’로 넣어 주세요.");
+    }
+
+    await setActiveJob({ ...job, pageDownloadImporting: true, updatedAt: Date.now() });
+    await importRemoteResult({
+      url: mediaUrl,
+      duration: Number(job.duration || job.expectedDuration || 180)
+    });
+  })().catch(async (error) => {
+    await updateStatus("error", error.message, { error: error.message });
+  });
 });

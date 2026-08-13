@@ -267,7 +267,8 @@
       if (!generatingNow() && buttons.length > baselineDownloadCount && !candidate) {
         await chrome.runtime.sendMessage({ type: "GEMINI_PREPARE_PAGE_DOWNLOAD", duration: job.expectedDuration || 180 });
         clickElement(buttons[buttons.length - 1]);
-        throw new Error("Gemini 다운로드는 시작했지만 웹 주소를 직접 읽지 못했습니다. 다운로드 완료 후 사이트의 ‘다시 검사’를 눌러 주세요.");
+        await status("importing", "다운로드 완료를 기다리고 있습니다. 완료되면 파일명을 바꾸고 현재 트랙에 자동으로 넣습니다.");
+        return;
       }
 
       const pageError = visibleGenerationError();

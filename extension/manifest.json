@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "서울 로파이 Gemini 음악 브리지",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "서울 로파이 스튜디오의 고정 트랙 프롬프트를 Gemini 음악 생성 화면으로 보내고 결과를 정확한 파일명과 슬롯으로 가져옵니다.",
   "permissions": [
     "downloads",
