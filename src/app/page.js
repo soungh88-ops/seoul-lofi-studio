@@ -1521,7 +1521,7 @@ export default function Home() {
         setTitle(data.metadata.title || `[${targetDurationHours} Hour] ${topTrendingTheme.title}`);
 
         let fullDesc = data.metadata.description;
-        fullDesc += `\n\n🔄 Note: This ${targetDurationHours}-Hour Sleep Album consists of 20 master tracks, seamlessly played in a 2-Loop sequence for deep study & sleep.\n\n`;
+        fullDesc += `\n\n🔄 Note: This ${targetDurationHours}-Hour Study Lofi Album consists of 20 master tracks, seamlessly played in a 2-Loop sequence for study, reading, coding, and sustained focus.\n\n`;
         fullDesc += "🧬 [Sound Science & Brainwave System]\n";
         fullDesc += `• Applied Brainwave: ${topTrendingTheme.brainwave}\n`;
         fullDesc += `• Target Korean Instruments: ${topTrendingTheme.targetInstruments}\n`;
@@ -1532,13 +1532,17 @@ export default function Home() {
         sample20Tracks.slice(0, 20).forEach((trackItem, i) => {
           const trackNum = i + 1;
           const customTrack = customAudioTracks[trackNum];
+          const lockedJob = geminiMusicProject?.jobs?.[String(trackNum)];
+          const generatedTrack = musicPrompts.find((prompt) => prompt.trackNumber === trackNum || prompt.id === trackNum);
           const actualDuration = (customTrack && customTrack.duration) ? Math.round(customTrack.duration) : (trackDurationMinutes * 60);
 
           const mins = Math.floor(cumulativeSeconds / 60);
           const secs = cumulativeSeconds % 60;
           const timestamp = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 
-          const pureEnglishTitle = trackItem.titleEn || `Track ${String(trackNum).padStart(2, "0")}: Korean Lofi Reverie`;
+          const rawTrackTitle = lockedJob?.title || generatedTrack?.titleEn || generatedTrack?.title || trackItem.titleEn || `Korean Study Lofi Focus ${String(trackNum).padStart(2, "0")}`;
+          const titleWithoutDuplicateNumber = studyLofiText(rawTrackTitle).replace(/^Track\s*\d+\s*:\s*/i, "").trim();
+          const pureEnglishTitle = `Track ${String(trackNum).padStart(2, "0")}: ${titleWithoutDuplicateNumber}`;
           fullDesc += `${timestamp} ${pureEnglishTitle}\n`;
 
           cumulativeSeconds += actualDuration;
