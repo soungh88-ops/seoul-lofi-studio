@@ -121,7 +121,8 @@ export function writeTrackManifest(tracks) {
 export function publicProject(project = readMusicProject()) {
   const jobs = Object.fromEntries(
     Object.entries(project.jobs || {}).map(([trackNumber, job]) => {
-      const { jobToken: _jobToken, ...safeJob } = job;
+      const safeJob = { ...job };
+      delete safeJob.jobToken;
       return [trackNumber, safeJob];
     })
   );
@@ -138,14 +139,16 @@ export function reserveMusicJob({ trackNum, jobId, jobToken, title, titleKo, pro
   }
 
   const project = readMusicProject();
-  const activeJob = Object.values(project.jobs || {}).find((job) => ACTIVE_JOB_STATUSES.has(job.status));
-  // Starting another track intentionally supersedes a stuck/abandoned browser
-  // job. Keep its locked title and prompt, but do not let it block later tracks.
-  if (activeJob && activeJob.jobId !== jobId && activeJob.trackNum !== trackNumber) {
-    activeJob.status = "skipped";
-    activeJob.error = `트랙 ${String(trackNumber).padStart(2, "0")} 작업을 시작하여 이전 진행 상태만 종료했습니다.`;
-    activeJob.updatedAt = new Date().toISOString();
-  }
+  // Starting another track supersedes every stuck browser job. Keep each
+  // locked title and prompt, but never let stale jobs block a later track.
+  Object.values(project.jobs || {})
+    .filter((job) => ACTIVE_JOB_STATUSES.has(job.status))
+    .filter((job) => job.jobId !== jobId && job.trackNum !== trackNumber)
+    .forEach((job) => {
+      job.status = "skipped";
+      job.error = `트랙 ${String(trackNumber).padStart(2, "0")} 작업을 시작하여 이전 진행 상태만 종료했습니다.`;
+      job.updatedAt = new Date().toISOString();
+    });
 
   const previous = project.jobs[String(trackNumber)];
   if (previous && (previous.title !== title || previous.prompt !== prompt)) {
@@ -185,6 +188,10 @@ export function updateMusicJob({ trackNum, jobId, jobToken, status, error = "" }
     throw mismatch;
   }
 
+  if (["skipped", "complete"].includes(job.status) && ACTIVE_JOB_STATUSES.has(status)) {
+    return job;
+  }
+
   job.status = String(status || job.status);
   job.error = String(error || "").slice(0, 1000);
   job.updatedAt = new Date().toISOString();
@@ -195,15 +202,18 @@ export function updateMusicJob({ trackNum, jobId, jobToken, status, error = "" }
 
 export function resetActiveMusicJob() {
   const project = readMusicProject();
-  const activeJob = Object.values(project.jobs || {}).find((job) => ACTIVE_JOB_STATUSES.has(job.status));
-  if (activeJob) {
-    activeJob.status = "skipped";
-    activeJob.error = "사용자가 브리지만 초기화했습니다. 제목·프롬프트·완성 파일은 유지됩니다.";
-    activeJob.updatedAt = new Date().toISOString();
-    project.updatedAt = activeJob.updatedAt;
+  const activeJobs = Object.values(project.jobs || {}).filter((job) => ACTIVE_JOB_STATUSES.has(job.status));
+  if (activeJobs.length > 0) {
+    const updatedAt = new Date().toISOString();
+    activeJobs.forEach((job) => {
+      job.status = "skipped";
+      job.error = "사용자가 브리지만 초기화했습니다. 제목·프롬프트·완성 파일은 유지됩니다.";
+      job.updatedAt = updatedAt;
+    });
+    project.updatedAt = updatedAt;
     writeJson(PROJECT_PATH, project);
   }
-  return { project, trackNum: activeJob?.trackNum || null };
+  return { project, trackNum: activeJobs[0]?.trackNum || null, trackNums: activeJobs.map((job) => job.trackNum) };
 }
 
 export function unlockMusicTrack(trackNum) {

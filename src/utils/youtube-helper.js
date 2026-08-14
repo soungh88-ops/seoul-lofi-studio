@@ -4,9 +4,7 @@ const path = require("path");
 
 class YouTubeHelper {
   constructor() {
-    const os = require("os");
-    const tokenDir = process.env.VERCEL ? os.tmpdir() : process.cwd();
-    this.tokenPath = path.join(tokenDir, "tokens.json");
+    this.tokenPath = path.join(process.cwd(), "tokens.json");
     this.oauth2Client = null;
     this.initializeOAuthClient();
   }
@@ -79,15 +77,15 @@ class YouTubeHelper {
       if (fs.existsSync(this.tokenPath)) {
         try {
           existingTokens = JSON.parse(fs.readFileSync(this.tokenPath, "utf-8"));
-        } catch (e) {
+        } catch {
           existingTokens = {};
         }
       }
       
       const mergedTokens = { ...existingTokens, ...tokens };
       fs.writeFileSync(this.tokenPath, JSON.stringify(mergedTokens, null, 2), "utf-8");
-    } catch (fsErr) {
-      console.warn("Vercel FS restriction: Cannot save tokens to disk.");
+    } catch {
+      console.warn("토큰 파일을 디스크에 저장하지 못했습니다.");
     }
   }
 
@@ -104,8 +102,8 @@ class YouTubeHelper {
           console.error("Failed to parse saved tokens:", e);
         }
       }
-    } catch (fsErr) {
-      console.warn("Vercel FS restriction: Cannot read tokens from disk.");
+    } catch {
+      console.warn("토큰 파일을 디스크에서 읽지 못했습니다.");
     }
   }
 
@@ -115,7 +113,7 @@ class YouTubeHelper {
   isAuthenticated() {
     if (!this.isConfigured()) return false;
     const credentials = this.oauth2Client.credentials;
-    return credentials && (credentials.access_token || credentials.refresh_token);
+    return Boolean(credentials && (credentials.access_token || credentials.refresh_token));
   }
 
   /**

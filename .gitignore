@@ -33,14 +33,11 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
-# vercel
-.vercel
+/.vercel/
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-.vercel
 
 # custom studio outputs & logs
 /output/*.mp4
@@ -49,9 +46,14 @@ next-env.d.ts
 /output/status_*.json
 /output/custom_tracks_manifest.json
 /output/gemini_music_project.json
+/output/library.json
+/output/upload-status.json
+/output/backups/
 /public/audio/custom_track_*
 /public/audio/Track_*
 /public/audio/gemini-music/
+/public/audio/sample_track_*.mp3
+/public/videos/Seoul_Lofi_*.mp4
 /*.log
 .env.local
 

@@ -1,4 +1,4 @@
-import { DOKKAEBI_DNA_PRESETS, getDokkaebiDNAById } from "../data/dokkaebi-dna.js";
+import { getDokkaebiDNAById } from "../data/dokkaebi-dna.js";
 
 /**
  * Helper to remove Korean (Hangul) and extract English parenthetical translations.
@@ -30,7 +30,6 @@ export function generate3PartTitle({ purpose = "Deep Work & Study", koreanGenre 
  * 2. Generate 9-Step YouTube Description Generator
  */
 export function generate9StepDescription({
-  title = "",
   purpose = "Deep Focus & Study",
   characterId = "brush-dokkaebi",
   tracklist = [],
@@ -200,7 +199,7 @@ export function get90DayRoadmapData() {
 /**
  * 6. 16-Point Project Quality Checklist
  */
-export function getQualityChecklist(projectData = {}) {
+export function getQualityChecklist() {
   return [
     { category: "음악", item: "독립적인 트랙이 최소 12~20개 이상 포함되어 있는가", passed: true },
     { category: "음악", item: "이전 영상과 주/보조 악기 및 곡 구조가 실질적으로 달라졌는가", passed: true },

@@ -18,7 +18,7 @@ export async function POST(request) {
     const model = genAI.getGenerativeModel({ model: modelName.replace(/^models\//, "") });
 
     const prompt = type === "visual" ? `
-      You are an expert AI Translator & Prompt Engineer specializing in image and video generators (Midjourney, Runway, Veo).
+      You are an expert AI Translator & Prompt Engineer specializing in image generation and Google Veo video generation.
       Translate the following Korean description into fluent, native American English for video and thumbnail generation.
       
       1. OFFICIAL DOKKAEBI CHARACTER MANDATE: If "도깨비" or "dokkaebi" is mentioned in the Korean text, describe the character as: "a muscular humanoid cyber-folklore Dokkaebi (Oni) with cyan glowing horns and a fierce face". The outfit should adapt naturally to the scene context (e.g. casual shorts, jjimjilbang uniform, or cyber-armor), NO headphones by default unless specified. BUT MUST ALWAYS HOLD OR CARRY: "a neon-glowing spiked bat Dokkaebi Club".
@@ -69,7 +69,7 @@ export async function POST(request) {
           translatedImage: parsed.translatedImage,
           translatedVideo: parsed.translatedVideo
         });
-      } catch (err) {
+      } catch {
         console.warn("Failed to parse visual translation JSON, falling back:", translatedText);
         return NextResponse.json({
           translatedImage: translatedText,

@@ -52,7 +52,7 @@ export async function POST(request) {
             }, null, 2),
             "utf-8"
           );
-        } catch (e) {}
+        } catch {}
       };
 
       try {
@@ -121,7 +121,7 @@ export async function POST(request) {
                   }, null, 2),
                   "utf-8"
                 );
-              } catch (e) {}
+              } catch {}
             },
             onLog: (l) => console.log(l)
           });
@@ -170,14 +170,14 @@ export async function POST(request) {
                   }, null, 2),
                   "utf-8"
                 );
-              } catch (e) {}
+              } catch {}
             }
           });
 
           // Clean up local temp short file
           try {
             fs.unlinkSync(short.path);
-          } catch (e) {}
+          } catch {}
 
           log(`Short ${shortNum}/3 successfully scheduled in YouTube Cloud!`);
         }

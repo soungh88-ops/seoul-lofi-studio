@@ -65,15 +65,10 @@ export async function POST(request) {
       }
     }
 
-    // 2. High-quality AI Image fallback using Pollinations AI with high-res & lofi enhancement
-    const seed = Math.floor(Math.random() * 100000);
-    const enhancedPrompt = encodeURIComponent(`${prompt}, 4k resolution, cinematic lofi anime art style, highly detailed`);
-    const fallbackAiUrl = `https://image.pollinations.ai/prompt/${enhancedPrompt}?width=1280&height=720&seed=${seed}&nologo=true`;
-
-    return NextResponse.json({
-      imageUrl: fallbackAiUrl,
-      source: "AI High-Res Generator"
-    });
+    return NextResponse.json(
+      { error: "Google Imagen에서 이미지를 생성하지 못했습니다. API 설정과 모델 사용 권한을 확인해 주세요." },
+      { status: 502 }
+    );
   } catch (error) {
     console.error("[generate-single-image error]", error);
     return NextResponse.json({ error: error.message }, { status: 500 });

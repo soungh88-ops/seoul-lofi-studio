@@ -11,8 +11,8 @@ export async function GET() {
   if (!fs.existsSync(outputDir)) {
     try {
       fs.mkdirSync(outputDir, { recursive: true });
-    } catch (e) {
-      console.warn("Failed to create outputDir on read-only system:", e.message);
+    } catch (error) {
+      console.warn("Failed to create outputDir on read-only system:", error.message);
     }
   }
 
@@ -29,7 +29,7 @@ export async function GET() {
         seen.add(item.name);
         return true;
       });
-    } catch (e) {
+    } catch {
       library = [];
     }
   }

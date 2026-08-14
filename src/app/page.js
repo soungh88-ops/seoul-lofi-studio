@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useSession, signIn, signOut } from "next-auth/react";
 import { DOKKAEBI_DNA_PRESETS, getDokkaebiDNAById } from "../data/dokkaebi-dna";
 import {
@@ -11,29 +11,6 @@ import {
   get90DayRoadmapData,
   getQualityChecklist
 } from "../utils/lofi-strategy-engine";
-
-const LYRIA3_MUSIC_PROMPTS = [
-  "Midnight Donggung Palace Prelude, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 가야금 & 자정 빗소리, Slow Tempo (75 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Eastern Palace Veranda Haegeum Melody, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 해금 & 피아노, Slow Tempo (74 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Midnight Daegeum Sleep Wave, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 대금 & 솔페지오 주파수, Slow Tempo (73 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Mystic Royal Palace Night Box, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 태평소 & 힐링 오르골, Slow Tempo (71 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Milky Way 25-String Gayageum, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 25현 가야금, Slow Tempo (70 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Stone Wall Wind Danso Serenade, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 단소 & 은은한 바람소리, Slow Tempo (69 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Analog Attic LP Haegeum Jazz, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 해금 & 재즈 피아노, Slow Tempo (68 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Moonlit Lotus Pond Ripples, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 아쟁 & 풀벌레 소리, Slow Tempo (67 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Silk Lantern Warm Tea Cup, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 가야금 & 찻잔 소리, Slow Tempo (66 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Crown Prince Midnight Stroll, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 피리 & 잔잔한 첼로, Slow Tempo (65 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Jasigung Silk Bed Sleep Resonance, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 생황 & 델타파 주파수, Slow Tempo (64 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Gyeongbokgung Garden Dew Drops, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 양금 & 물방울 소리, Slow Tempo (63 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Seochon Alley Midnight Rain, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 가야금 & 빗소리, Slow Tempo (62 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Changgyeonggung Greenhouse Moon, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 해금 & 어쿠스틱 기타, Slow Tempo (61 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Sugyeongjae Courtyard Serenade, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 25현 가야금, Slow Tempo (60 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Midnight Deep Sleep Healing, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 대금 & 432Hz 힐링파, Slow Tempo (59 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Cozy Hanok Guardian Legend, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 거문고 & 피아노, Slow Tempo (58 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Dawn Dew Royal Pavilion, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 단소 & 밤 바람소리, Slow Tempo (57 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Donggung Midnight Rain Finale, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 풀 앙상블 & 밤 빗소리, Slow Tempo (56 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music",
-  "Royal Bedchamber Nocturne Serenade, Traditional Korean Lofi Chillhop, 432Hz Healing Frequency, 가야금 & 첼로 듀엣, Slow Tempo (55 BPM), Peaceful Ambient Reverie, 3-minute full length sleep music"
-];
 
 const studyLofiText = (value = "") => String(value)
   .replace(/deep sleep/gi, "deep focus")
@@ -87,56 +64,25 @@ export default function Home() {
   const [userMediaName, setUserMediaName] = useState("");
   const [isDragging, setIsDragging] = useState(false);
 
-  // Custom User MP3 Music Files State
-  const [customAudioFiles, setCustomAudioFiles] = useState([]);
-
   // 19-Section Strategy Engine States
   const [showStrategyConsole, setShowStrategyConsole] = useState(false); // Default collapsed for clean UI
   const [selectedDokkaebiId, setSelectedDokkaebiId] = useState("brush-dokkaebi");
   const [activeStrategyTab, setActiveStrategyTab] = useState("dna"); // 'dna' | 'similarity' | 'metadata' | 'roadmap'
   const [similarityResult, setSimilarityResult] = useState(null);
-  const [aiDisclosureLang, setAiDisclosureLang] = useState("en");
   const [generated3PartTitle, setGenerated3PartTitle] = useState("");
   const [generated9StepDesc, setGenerated9StepDesc] = useState("");
 
   // Google OAuth Session
   const { data: session, status } = useSession();
-  const [aiCheckStatus, setAiCheckStatus] = useState("idle");
-  const [showKaggleGuide, setShowKaggleGuide] = useState(false);
 
   // Gemini Prompts States
-  const [visualPrompts, setVisualPrompts] = useState([
-    {
-      id: 1,
-      title: "후보 1: [사이버 도깨비 네온 한옥 스튜디오 딥 스터디 8초 루프]",
-      prompt: "어두운 밤, 청색 형광빛 뿔이 빛나는 귀여운 2D 애니메이션 스타일의 사이버 도깨비가 전통 한옥 스튜디오 책상에 앉아 노트북으로 공부하는 로파이 연출 4K",
-      promptEn: "A seamless 8-second video loop, static locked-off camera, NO camera movement, NO zoom, cozy 2D lofi anime illustration style, 1980s-1990s hand-painted Korean fantasy animation, retro cel animation, warm analog film texture, a cute humanoid Dokkaebi character with traditional Korean scholar gat and dopo, sitting at a wooden desk inside a cozy traditional Korean hanok studio, writing in a notebook under a warm glowing desk lamp, on the desk is a steaming cup of tea and a small cute cat sleeping, through the window behind him is the beautiful night view of Namsan Tower and Seoul city lights, character completely still in peaceful study pose, warm ambient lighting, clean 4k, smooth repeating loop",
-      videoPromptEn: "A seamless 8-second video loop, static locked-off camera, NO camera movement, cozy 2D lofi retro cel animation style, 1980s-1990s hand-painted Korean fantasy aesthetic, a cute humanoid Dokkaebi with traditional gat, sitting at a wooden desk in a cozy Korean hanok studio, writing under a desk lamp, steaming tea, sleeping cat, Namsan Tower night view through window, ambient warm lighting, clean 4k, smooth repeating loop",
-      promptKoTranslation: "• A seamless 8-second video loop: 끊김 없는 8초 무한 반복 로파이 애니메이션 영상\n• cozy 2D lofi retro cel style: 따뜻한 80-90년대 레트로 셀 애니메이션 2D 로파이 일러스트 아트\n• cute humanoid Dokkaebi with traditional gat: 전통 갓과 도포를 착용한 귀여운 도깨비 캐릭터\n• sitting at desk in hanok: 한옥 책상에 앉아 공부하는 연출\n• Namsan Tower night view through window: 창문 밖으로 남산타워 서울 야경 배경",
-      thumbEn: "High resolution YouTube thumbnail, --ar 16:9 --v 6.0, cozy 2D lofi anime illustration art style, 1980s-1990s hand-painted retro cel animation, an iconic cute humanoid Dokkaebi with traditional gat and dopo, sitting at a wooden desk inside a cozy traditional Korean hanok studio, writing under a warm desk lamp, with Namsan Tower night lights visible through the window, detailed, masterwork.",
-      thumbKoTranslation: "• 16:9 미드저니 썸네일 포맷: 공부하는 사이버 도깨비 2D 로파이 썸네일",
-      isAiGenerated: true
-    },
-    {
-      id: 2,
-      title: "후보 2: [사이버 도깨비 LP 카페 다락방 수면 힐링 8초 루프]",
-      prompt: "비 내리는 밤, 은은한 네온 조명이 켜진 서촌 LP 다락방 창가에서 가야금 소리를 들으며 조용히 휴식하는 귀여운 사이버 도깨비 캐릭터 2D 로파이 일러스트 4K",
-      promptEn: "A seamless 8-second video loop, static locked-off camera, NO camera movement, cozy 2D lofi anime illustration style, a cute humanoid cyber Dokkaebi with small glowing cyan horns, sitting comfortably on a soft armchair by a rainy window in a vintage Seoul LP cafe attic, listening to music, warm ambient neon glow, cozy coffee cup, raindrops sliding down the glass, Namsan tower in the distant foggy background, clean 4k, smooth repeating loop",
-      videoPromptEn: "A seamless 8-second video loop, static locked-off camera, cozy 2D lofi anime animation style, a cute humanoid cyber Dokkaebi with glowing cyan horns, sitting on armchair by rainy window in Seoul LP cafe attic, warm neon glow, coffee cup, raindrops on glass, clean 4k, smooth repeating loop",
-      promptKoTranslation: "• static locked-off camera, NO camera movement: 고정 삼각대 카메라, 이동 없음\n• cute cyber Dokkaebi in LP attic by rainy window: 비 내리는 LP 다락방 창가에서 휴식하는 귀여운 사이버 도깨비\n• warm ambient neon glow: 아늑한 네온 불빛 조명",
-      thumbEn: "High resolution YouTube thumbnail, --ar 16:9 --v 6.0, cozy 2D lofi anime illustration art style, Ghibli aesthetic, a cute humanoid cyber Dokkaebi with glowing cyan horns, resting on a cozy armchair by the rainy window in a vintage Seoul LP cafe attic, warm neon lights, cinematic lighting, 8k render.",
-      thumbKoTranslation: "• 16:9 미드저니 썸네일 포맷: 비 내리는 서울 LP 다락방 배경의 귀여운 사이버 도깨비 2D 로파이 썸네일",
-      isAiGenerated: true
-    }
-  ]);
+  const [visualPrompts, setVisualPrompts] = useState([]);
   const [isGeneratingVisualPrompts, setIsGeneratingVisualPrompts] = useState(false);
   const [musicPrompts, setMusicPrompts] = useState([]);
   const [isGeneratingMusicPrompts, setIsGeneratingMusicPrompts] = useState(false);
   const [copiedPromptId, setCopiedPromptId] = useState(null);
   const [geminiMusicProject, setGeminiMusicProject] = useState(null);
-  const [customKoreanPrompt, setCustomKoreanPrompt] = useState(
-    "비 내리는 심야, 조선 왕세자의 고즈넉한 동궁(東宮) 마루. 처마 밑으로 빗방울이 은은하게 떨어지고, 비단 등불(자시궁) 아래 정갈한 찻잔과 서책 스크롤이 놓여 있는 100% 아늑한 4K 힐링 국악 로파이 일러스트 배경. (인물 없음, 뿔 없음, 무속 요소 없음)"
-  );
+  const [customKoreanPrompt, setCustomKoreanPrompt] = useState("");
 
   const [isSyncingPrompt, setIsSyncingPrompt] = useState(false);
 
@@ -159,30 +105,20 @@ export default function Home() {
         })
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data.translatedVideo) {
-          setCustomVideoPrompt(data.translatedVideo);
-          alert("정상적으로 영문 프롬프트에 반영 되었습니다.");
-          setIsSyncingPrompt(false);
-          return;
-        }
-      }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `번역 요청 오류 (${res.status})`);
+      if (!data.translatedVideo) throw new Error("번역된 비디오 프롬프트가 비어 있습니다.");
+      setCustomVideoPrompt(data.translatedVideo);
+      alert("정상적으로 영문 프롬프트에 반영되었습니다.");
     } catch (err) {
-      console.warn("Gemini API translate failed, using smart fallback:", err);
+      console.warn("Gemini API translation failed:", err);
+      alert(`영문 프롬프트 번역 실패: ${err.message}\n기존 영문 프롬프트는 변경하지 않았습니다.`);
     } finally {
       setIsSyncingPrompt(false);
     }
-
-    // Smart Local Fallback (Clean Donggung Landscape)
-    let baseEn = "Masterpiece K-drama aesthetic Korean Lofi digital illustration of the Crown Prince's Eastern Palace (Donggung) at rain-soaked midnight. Raindrops dripping off ornate traditional Royal Korean palace eaves (Giwa). On the polished dark wood veranda table sits a traditional ceramic tea cup and an open vintage Korean book scroll under a warm silk paper lantern glow. Lotus pond and misty palace courtyard in the background. In the bottom right corner is a subtle antique red Dokkaebi emblem stamp watermark. 4K high detail, warm, cozy, atmospheric, peaceful Lofi digital painting, NO HUMAN CHARACTERS, NO HORNS, NO ONI.";
-    setCustomVideoPrompt(baseEn);
-    alert("정상적으로 영문 프롬프트에 반영 되었습니다.");
   };
 
-  const [customVideoPrompt, setCustomVideoPrompt] = useState(
-    "Masterpiece K-drama aesthetic Korean Lofi digital illustration of the Crown Prince's Eastern Palace (Donggung) at rain-soaked midnight. Raindrops dripping off ornate traditional Royal Korean palace eaves (Giwa). On the polished dark wood veranda table sits a traditional ceramic tea cup and an open vintage Korean book scroll under a warm silk paper lantern glow. Lotus pond and misty palace courtyard in the background. In the bottom right corner is a subtle antique red Dokkaebi emblem stamp watermark. 4K high detail, warm, cozy, atmospheric, peaceful Lofi digital painting, NO HUMAN CHARACTERS, NO HORNS, NO ONI."
-  );
+  const [customVideoPrompt, setCustomVideoPrompt] = useState("");
   const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
   const [videoLog, setVideoLog] = useState("");
 
@@ -260,7 +196,6 @@ export default function Home() {
   const [isTestingApi, setIsTestingApi] = useState(false);
   const [availableGeminiModels, setAvailableGeminiModels] = useState(DEFAULT_VERIFIED_MODELS);
   const [selectedGeminiModel, setSelectedGeminiModel] = useState("gemini-flash-latest");
-  const [isFetchingModels, setIsFetchingModels] = useState(false);
 
   // Pre-Render Cinematic Options State (Default: All disabled so user manually enables desired features)
   const [eqStyle, setEqStyle] = useState("none"); // 'bar' | 'circle' | 'wave' | 'none'
@@ -303,47 +238,17 @@ export default function Home() {
   const [activeTrackIndex, setActiveTrackIndex] = useState(null);
   const [activeTrackModalIndex, setActiveTrackModalIndex] = useState(null);
   const [editedTrackKoPrompts, setEditedTrackKoPrompts] = useState({});
-  const [activeVideoModalUrl, setActiveVideoModalUrl] = useState(null);
-  const [playingVideoName, setPlayingVideoName] = useState(null);
   const audioPlayerRef = useRef(null);
 
-  const sample20Tracks = Array.from({ length: 20 }, (_, i) => {
+  const trackSlots = Array.from({ length: 20 }, (_, i) => {
     const trackNo = String(i + 1).padStart(2, "0");
-
-    const uniqueTitles = [
-      { titleKo: "자시(子時) 동궁의 은은한 서곡", titleEn: "Track 01: Midnight Donggung Palace Prelude", instKo: "가야금 & 자정 빗소리", promptKo: "동궁과 월지의 고요한 밤 풍경을 떠올리며, 가야금 선율과 빗소리가 어우러진 평온한 분위기" },
-      { titleKo: "동궁 툇마루 해금 피아노 선율", titleEn: "Track 02: Eastern Palace Veranda Haegeum Melody", instKo: "해금 & 피아노", promptKo: "해금 선율과 피아노 반주가 어우러진 동궁전 툇마루 분위기의 Lofi Chillhop 트랙" },
-      { titleKo: "자정 심야 대금 수면 음률", titleEn: "Track 03: Midnight Daegeum Sleep Wave", instKo: "대금 & 솔페지오 주파수", promptKo: "대금 선율과 솔페지오 주파수가 어우러진 평온한 분위기의 Lofi Chillhop 수면 음악" },
-      { titleKo: "신비로운 궁궐 밤하늘 오르골", titleEn: "Track 04: Mystic Royal Palace Night Box", instKo: "태평소 & 힐링 오르골", promptKo: "태평소의 몽환적인 소리와 힐링 오르골이 어우러진 신비로운 궁궐 분위기" },
-      { titleKo: "은하수 아래 25현 가야금", titleEn: "Track 05: Milky Way 25-String Gayageum", instKo: "25현 가야금", promptKo: "25현 가야금의 영롱한 소리와 432Hz 치유 주파수가 어우러진 은하수 같은 분위기의 수면 음악" },
-      { titleKo: "돌담길 억새밭 단소 바람", titleEn: "Track 06: Stone Wall Wind Danso Serenade", instKo: "단소 & 은은한 바람소리", promptKo: "단소의 맑은 소리와 은은한 바람 소리가 어우러진 돌담길 분위기의 수면 음악" },
-      { titleKo: "아날로그 다락방 LP 해금 재즈", titleEn: "Track 07: Analog Attic LP Haegeum Jazz", instKo: "해금 & 재즈 피아노", promptKo: "해금과 재즈 피아노가 어우러져 아날로그 감성이 묻어나는 다락방 분위기의 수면 음악" },
-      { titleKo: "달빛 연못 미세 잔물결 음률", titleEn: "Track 08: Moonlit Lotus Pond Ripples", instKo: "아쟁 & 풀벌레 소리", promptKo: "아쟁 선율과 풀벌레 소리가 어우러진 달빛 비치는 연못 분위기의 수면 음악" },
-      { titleKo: "비단 등불 아래 따뜻한 찻잔", titleEn: "Track 09: Silk Lantern Warm Tea Cup", instKo: "가야금 & 찻잔 소리", promptKo: "가야금 선율과 찻잔 부딪히는 소리가 따뜻한 차 한 잔의 여유를 선사하는 수면 음악" },
-      { titleKo: "조선 왕세자의 야경 산책길", titleEn: "Track 10: Crown Prince Midnight Stroll", instKo: "피리 & 잔잔한 첼로", promptKo: "피리와 잔잔한 첼로 선율이 어우러진, 한밤중 궁궐을 산책하는 듯한 분위기의 수면 음악" },
-      { titleKo: "자시궁 비단 자리 수면 뇌파", titleEn: "Track 11: Jasigung Silk Bed Sleep Resonance", instKo: "생황 & 델타파 주파수", promptKo: "생황 선율과 델타파 주파수를 활용해 자시궁 비단 침구의 평온한 분위기를 담은 수면 음악" },
-      { titleKo: "경복궁 후원 은빛 이슬 소리", titleEn: "Track 12: Gyeongbokgung Garden Dew Drops", instKo: "양금 & 물방울 소리", promptKo: "경복궁 정원의 이슬방울 소리와 양금 연주가 어우러진 432Hz 주파수 수면 음악" },
-      { titleKo: "서촌 돌담길 조용한 자정 빗소리", titleEn: "Track 13: Seochon Alley Midnight Rain", instKo: "가야금 & 빗소리", promptKo: "서촌 골목길에 내리는 자정의 빗소리와 가야금 선율이 어우러진 평온한 수면 음악" },
-      { titleKo: "창경궁 온실 속 달빛 멜로디", titleEn: "Track 14: Changgyeonggung Greenhouse Moon", instKo: "해금 & 어쿠스틱 기타", promptKo: "해금과 어쿠스틱 기타가 어우러져 창경궁 대온실의 달빛 내리는 밤을 연상케 하는 수면 음악" },
-      { titleKo: "수경재 뜰의 은은한 가야금 선율", titleEn: "Track 15: Sugyeongjae Courtyard Serenade", instKo: "25현 가야금", promptKo: "25현 가야금 선율이 흐르는 수경재 뜰의 고요한 분위기를 담은 수면 음악" },
-      { titleKo: "자정 심야 불면증 극복 국악 힐링", titleEn: "Track 16: Midnight Deep Sleep Healing", instKo: "대금 & 432Hz 힐링파", promptKo: "대금 선율과 432Hz 치유 주파수가 어우러져 깊은 수면을 돕는 평화로운 음악" },
-      { titleKo: "고즈넉한 한옥 마당 수호신 서사", titleEn: "Track 17: Cozy Hanok Guardian Legend", instKo: "거문고 & 피아노", promptKo: "거문고의 깊은 울림과 피아노의 따뜻한 선율이 어우러진 평화로운 한옥 수면 음악" },
-      { titleKo: "새벽 이슬 내려앉는 궁궐 정자", titleEn: "Track 18: Dawn Dew Royal Pavilion", instKo: "단소 & 밤 바람소리", promptKo: "단소 선율과 밤 바람소리가 어우러진 평온한 분위기의 432Hz 힐링 트랙" },
-      { titleKo: "동궁 심야 빗소리 국악 피날레", titleEn: "Track 19: Donggung Midnight Rain Finale", instKo: "풀 앙상블 & 밤 빗소리", promptKo: "동궁의 깊은 밤, 풀벌레 소리와 밤비 내리는 소리가 조화롭게 어우러진 차분한 수면 음악" },
-      { titleKo: "동궁 왕실 침전 야곡 소나타", titleEn: "Track 20: Royal Bedchamber Nocturne Serenade", instKo: "가야금 & 첼로 듀엣", promptKo: "동궁 왕실 침전의 차분하고 온화한 분위기를 담은 수면 로파이 음악" }
-    ];
-    const curr = uniqueTitles[i % uniqueTitles.length];
     return {
       id: i + 1,
-      trackNo: trackNo,
-      titleKo: curr.titleKo,
-      titleEn: curr.titleEn,
-      instKo: curr.instKo,
-      defaultPromptKo: curr.promptKo,
-      duration: "3:00",
-      url: i % 2 === 0 
-        ? "https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf07a.mp3?filename=lofi-study-112191.mp3"
-        : "https://cdn.pixabay.com/download/audio/2022/01/18/audio_d0a13f69d2.mp3?filename=chill-lofi-song-8444.mp3"
+      trackNo,
+      titleKo: `트랙 ${trackNo}: 음악 기획 필요`,
+      titleEn: `Track ${trackNo}: Music Plan Required`,
+      defaultPromptKo: "현재 주제의 음악 기획을 먼저 생성해 주세요.",
+      duration: "3:00"
     };
   });
 
@@ -367,7 +272,6 @@ export default function Home() {
   const [renderProgress, setRenderProgress] = useState(0);
   const [renderLog, setRenderLog] = useState("No render job active.");
   const [isRendering, setIsRendering] = useState(false);
-  const [kaggleRemainingSeconds, setKaggleRemainingSeconds] = useState(108000);
 
   const [isYouTubeConnected, setIsYouTubeConnected] = useState(false);
   const [uploadStatus, setUploadStatus] = useState("idle");
@@ -499,11 +403,6 @@ export default function Home() {
             localStorage.setItem("gemini_selected_model", connectedModel);
           })
           .catch(() => {});
-
-        const savedKaggleTime = localStorage.getItem("kaggle_remaining_seconds");
-        if (savedKaggleTime) {
-          setKaggleRemainingSeconds(parseInt(savedKaggleTime, 10));
-        }
 
         // Auto-restore draft from localStorage
         const savedDraft = localStorage.getItem("lofi_studio_draft_v1");
@@ -695,47 +594,6 @@ export default function Home() {
   const [geminiNotice, setGeminiNotice] = useState("");
   const geminiJobSecretsRef = useRef({});
   const thumbnailFileInputRef = useRef(null);
-
-  // IndexedDB Persistence for 20 Audio Tracks
-  const DB_NAME = "DokkaebiLofiAudioDB";
-  const STORE_NAME = "audioTracks";
-
-  const initAudioDB = () => {
-    return new Promise((resolve, reject) => {
-      if (typeof window === "undefined" || !window.indexedDB) return resolve(null);
-      const request = indexedDB.open(DB_NAME, 1);
-      request.onupgradeneeded = (e) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains(STORE_NAME)) {
-          db.createObjectStore(STORE_NAME);
-        }
-      };
-      request.onsuccess = (e) => resolve(e.target.result);
-      request.onerror = (e) => reject(e.target.error);
-    });
-  };
-
-  const saveAudioTrackToDB = async (trackNum, trackData) => {
-    try {
-      const db = await initAudioDB();
-      if (!db) return;
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).put(trackData, Number(trackNum));
-    } catch (err) {
-      console.warn("Failed to save audio to IndexedDB:", err);
-    }
-  };
-
-  const removeAudioTrackFromDB = async (trackNum) => {
-    try {
-      const db = await initAudioDB();
-      if (!db) return;
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).delete(Number(trackNum));
-    } catch (err) {
-      console.warn("Failed to remove audio from IndexedDB:", err);
-    }
-  };
 
   const getAudioDuration = (file) => {
     return new Promise((resolve, reject) => {
@@ -949,7 +807,7 @@ export default function Home() {
 
     try {
       await fetch(`/api/audio-save?trackNum=${num}`, { method: "DELETE" });
-    } catch (e) {}
+    } catch {}
 
     if (activeTrackIndex === (num - 1)) {
       if (audioPlayerRef.current) {
@@ -973,9 +831,12 @@ export default function Home() {
       const targetSlot = numMatch ? Number.parseInt(numMatch[1], 10) : null;
       if (!targetSlot) continue;
       recognizedCount += 1;
-      const sampleTrack = sample20Tracks[targetSlot - 1];
-      const prompt = LYRIA3_MUSIC_PROMPTS[targetSlot - 1];
-      if (await handleSingleTrackUpload(targetSlot, file, sampleTrack.titleEn, prompt, { silent: true })) savedCount += 1;
+      const currentJob = geminiMusicProject?.jobs?.[String(targetSlot)];
+      const currentPlan = musicPrompts.find((prompt) => prompt.trackNumber === targetSlot || prompt.id === targetSlot);
+      const fileTitle = file.name.replace(/\.[^.]+$/, "");
+      const title = currentJob?.title || currentPlan?.titleEn || fileTitle;
+      const prompt = currentJob?.prompt || currentPlan?.promptEn || "";
+      if (await handleSingleTrackUpload(targetSlot, file, title, prompt, { silent: true })) savedCount += 1;
     }
 
     if (savedCount === files.length) {
@@ -1005,10 +866,13 @@ export default function Home() {
     }
     const existing = activeProject.jobs?.[String(trackNum)];
     const generatedPrompt = musicPrompts.find((prompt) => prompt.trackNumber === trackNum || prompt.id === trackNum);
-    const sampleTrack = sample20Tracks[trackNum - 1];
-    const lockedTitleKo = existing?.titleKo || studyLofiText(generatedPrompt?.titleKo || generatedPrompt?.title || sampleTrack?.titleKo);
-    const lockedTitle = existing?.title || studyLofiText(generatedPrompt?.titleEn || sampleTrack?.titleEn || title);
-    const lockedPrompt = existing?.prompt || studyLofiText(generatedPrompt?.promptEn || LYRIA3_MUSIC_PROMPTS[trackNum - 1]);
+    if (!existing?.prompt && (!generatedPrompt?.titleEn || !generatedPrompt?.promptEn)) {
+      alert(`트랙 ${String(trackNum).padStart(2, "0")}의 현재 음악 기획이 없습니다. 먼저 'AI 음악 프롬프트 20곡 생성'을 눌러 주세요.`);
+      return;
+    }
+    const lockedTitleKo = existing?.titleKo || studyLofiText(generatedPrompt?.titleKo || generatedPrompt?.title);
+    const lockedTitle = existing?.title || studyLofiText(generatedPrompt?.titleEn || title);
+    const lockedPrompt = existing?.prompt || studyLofiText(generatedPrompt?.promptEn);
     const jobId = crypto.randomUUID();
     const jobToken = `${crypto.randomUUID()}${crypto.randomUUID()}`;
     const targetFileName = targetMusicFileName(trackNum, lockedTitle);
@@ -1156,7 +1020,6 @@ export default function Home() {
       setGeminiMusicProject(result.project);
       setEditedTrackKoPrompts({});
       setMusicPrompts([]);
-      if (window.indexedDB) window.indexedDB.deleteDatabase(DB_NAME);
       window.postMessage({ source: "seoul-lofi-studio", type: "CLEANUP_DOWNLOADS" }, window.location.origin);
       setGeminiNotice("이전 작업 음악을 정리했습니다. 최종 영상은 그대로 보관했습니다.");
     } catch (error) {
@@ -1228,7 +1091,7 @@ export default function Home() {
             }
             setIsGeneratingVideo(false);
           } else {
-            setVideoLog(data.log || `Kaggle GPU 비디오 생성 중... (${attempts * 5}초 경과)`);
+            setVideoLog(data.log || `Gemini 비디오 생성 중... (${attempts * 5}초 경과)`);
           }
         } else {
           clearInterval(interval);
@@ -1256,9 +1119,13 @@ export default function Home() {
         if (data.candidates && data.candidates.length > 0) {
           setVisualPrompts(data.candidates);
         }
+      } else {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `비주얼 기획 요청 오류 (${res.status})`);
       }
     } catch (e) {
       console.error("Failed to fetch visual prompts:", e);
+      alert(`비주얼 기획 생성 실패: ${e.message}`);
     } finally {
       setIsGeneratingVisualPrompts(false);
     }
@@ -1311,58 +1178,29 @@ export default function Home() {
     setTimeout(() => setCopiedPromptId(null), 2000);
   };
 
-  const handleFetchAvailableModels = async () => {
-    setIsFetchingModels(true);
+  const handleFetchAvailableModels = useCallback(async () => {
     try {
-      const res = await fetch(`/api/status?t=${Date.now()}`, {
+      const res = await fetch(`/api/status?models=1&t=${Date.now()}`, {
         cache: "no-store",
         headers: { "Pragma": "no-cache" }
       });
       const data = await res.json();
       if (res.ok && data.models && data.models.length > 0) {
         setAvailableGeminiModels(data.models);
-        if (!selectedGeminiModel || selectedGeminiModel === "gemini-1.5-flash") {
-          setSelectedGeminiModel(data.defaultModel || data.models[0].id);
-        }
+        setSelectedGeminiModel((currentModel) => (
+          !currentModel || currentModel === "gemini-1.5-flash"
+            ? data.defaultModel || data.models[0].id
+            : currentModel
+        ));
       }
     } catch (e) {
       console.warn("[Fetch models error]", e);
-    } finally {
-      setIsFetchingModels(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     handleFetchAvailableModels();
-  }, []);
-
-  const handleConnectWithChosenModel = async () => {
-    if (!selectedGeminiModel) {
-      alert("⚠️ 먼저 사용할 구글 제미나이 모델을 선택해 주세요.");
-      return;
-    }
-    setIsTestingApi(true);
-    try {
-      const res = await fetch(`/api/status?model=${encodeURIComponent(selectedGeminiModel)}`);
-      const data = await res.json();
-      if (res.ok && (data.status === "ok" || data.success === true)) {
-        setIsApiConnected(true);
-        try {
-          localStorage.setItem("gemini_api_connected", "true");
-          localStorage.setItem("gemini_selected_model", selectedGeminiModel);
-        } catch (e) {}
-        alert(`🟢 Google Gemini [${data.connectedModel}] 모델 연결 성공!`);
-      } else {
-        setIsApiConnected(false);
-        alert(`🔴 연결 실패: ${data.message || "API 키 및 모델을 확인해 주세요."}`);
-      }
-    } catch (e) {
-      setIsApiConnected(false);
-      alert(`🔴 통신 에러: ${e.message}`);
-    } finally {
-      setIsTestingApi(false);
-    }
-  };
+  }, [handleFetchAvailableModels]);
 
   useEffect(() => {
     if (logTerminalRef.current) logTerminalRef.current.scrollTop = logTerminalRef.current.scrollHeight;
@@ -1384,7 +1222,7 @@ export default function Home() {
           alert("YouTube channel connected successfully!");
           window.history.replaceState({}, document.title, window.location.pathname);
         }
-      } catch (e) {}
+      } catch {}
     }
   }, []);
 
@@ -1402,7 +1240,7 @@ export default function Home() {
             if (typeof data.progress === "number") setRenderProgress(data.progress);
           }
         }
-      } catch (e) {}
+      } catch {}
     };
     checkInitialStatus();
   }, []);
@@ -1426,7 +1264,7 @@ export default function Home() {
             }
           }
         }
-      } catch (e) {}
+      } catch {}
     };
 
     fetchStatus();
@@ -1570,9 +1408,13 @@ export default function Home() {
         fullDesc += "#KoreanLofi #DokkaebiLofi #SeoulVibes #StudyMusic #Gayageum #RainySeoul #SoundScience";
         setDescription(fullDesc);
         setTags((data.metadata.tags || ["lofi", "seoul lofi", "korean lofi", "gayageum", "study music", "dokkaebi lofi"]).join(", "));
+      } else {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `SEO 생성 요청 오류 (${res.status})`);
       }
     } catch (e) {
       console.error(e);
+      alert(`SEO 생성 실패: ${e.message}\n기존 제목과 설명은 변경하지 않았습니다.`);
     } finally {
       setIsLoadingMetadata(false);
     }
@@ -1982,7 +1824,7 @@ export default function Home() {
             value={selectedGeminiModel} 
             onChange={(e) => {
               setSelectedGeminiModel(e.target.value);
-              try { localStorage.setItem("gemini_selected_model", e.target.value); } catch(err){}
+              try { localStorage.setItem("gemini_selected_model", e.target.value); } catch {}
             }}
             style={{
               background: "#05030a",
@@ -2009,14 +1851,14 @@ export default function Home() {
                 const res = await fetch("/api/generate-images", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ topic: "헬스체크 테스트" })
+                  body: JSON.stringify({ topic: "헬스체크 테스트", modelName: selectedGeminiModel })
                 });
                 if (res.ok) {
                   setIsApiConnected(true);
                   try {
                     localStorage.setItem("gemini_api_connected", "true");
                     localStorage.setItem("gemini_selected_model", selectedGeminiModel);
-                  } catch (err) {}
+                  } catch {}
                   alert("🟢 Google Gemini API 연결 점검 성공! 모델 상태 100% 정상입니다.");
                 } else {
                   alert("⚠️ Gemini API 연결 응답 지연 (API 키 점검 필요)");
@@ -2061,7 +1903,7 @@ export default function Home() {
                 Dokkaebi Operational Strategy Console (도깨비 19대 마스터 전략 시각화)
               </h3>
               <p style={{ fontSize: "11px", color: "#888888", margin: "2px 0 0 0" }}>
-                "Objects remember human warmth. Music remembers human nights. From that memory, a Dokkaebi is born."
+                &ldquo;Objects remember human warmth. Music remembers human nights. From that memory, a Dokkaebi is born.&rdquo;
               </p>
             </div>
           </div>
@@ -2374,23 +2216,31 @@ export default function Home() {
                   const val = e.target.value;
                   setCurrentProjectType(val);
                   if (val === "dokkaebi") {
+                    const title = "Dokkaebi Lofi 👹 [서울] - 비 내리는 자정 한옥 가야금 공부 로파이 🌧️";
                     setCustomBrandName("DOKKAEBI KOREA LOFI");
-                    setSelectedTheme("Dokkaebi Lofi 👹 [서울] - 비 내리는 자정 한옥 가야금 공부 로파이 🌧️");
+                    setUserSelectedTheme(title);
+                    setTopTrendingTheme((current) => ({ ...current, title }));
                     setThumbnailBadgeText("[3 HOURS GAYAGEUM LOFI]");
                     setShowDokkaebiBadge(true);
                   } else if (val === "jazz") {
+                    const title = "Midnight Jazz Lofi 🎷 - Rain & Smooth Piano Chillhop ☕";
                     setCustomBrandName("MIDNIGHT JAZZ BAR 🎷");
-                    setSelectedTheme("Midnight Jazz Lofi 🎷 - Rain & Smooth Piano Chillhop ☕");
+                    setUserSelectedTheme(title);
+                    setTopTrendingTheme((current) => ({ ...current, title }));
                     setThumbnailBadgeText("[3 HOURS SMOOTH JAZZ LOFI]");
                     setShowDokkaebiBadge(false);
                   } else if (val === "rain") {
+                    const title = "Rainy Day Lofi ☕ - Soft Rain ASMR & Chill Piano Beats 🌧️";
                     setCustomBrandName("RAINY DAY CAFE 🌧️");
-                    setSelectedTheme("Rainy Day Lofi ☕ - Soft Rain ASMR & Chill Piano Beats 🌧️");
+                    setUserSelectedTheme(title);
+                    setTopTrendingTheme((current) => ({ ...current, title }));
                     setThumbnailBadgeText("[3 HOURS HEALING RAIN LOFI]");
                     setShowDokkaebiBadge(false);
                   } else if (val === "cyberpunk") {
+                    const title = "Cyberpunk Synthwave 🌌 - Neon Night Driving Beats 🚘";
                     setCustomBrandName("CYBERPUNK CITY 🌌");
-                    setSelectedTheme("Cyberpunk Synthwave 🌌 - Neon Night Driving Beats 🚘");
+                    setUserSelectedTheme(title);
+                    setTopTrendingTheme((current) => ({ ...current, title }));
                     setThumbnailBadgeText("[3 HOURS SYNTHWAVE CHILL]");
                     setShowDokkaebiBadge(false);
                   }
@@ -2507,14 +2357,7 @@ export default function Home() {
                           setChatMessages([
                             { sender: "ai", text: `안녕하세요 총감독님! 👹 선택하신 주제 [${item.title}]로 대시보드 추천 카드와 AI 프로듀서 채팅이 100% 통일 전환되었습니다! 100% 영문 질문형 훅 제목 [${item.enHookTitle}] 기획이 완벽히 준비되었습니다.` }
                           ]);
-                          let richKoPrompt = `${item.title} 주제에 맞춘 고즈넉한 한국 명소 4K 로파이 감성 일러스트 연출. 인물 없음, 삼각대 고정 카메라, 아늑한 빛과 빗소리 연출, 4K 고화질 루프`;
-                          if (item.title.includes("동궁") || item.title.includes("궁궐") || item.title.includes("조선")) {
-                            richKoPrompt = "비 내리는 심야, 조선 왕세자의 고즈넉한 동궁(東宮) 마루. 처마 밑으로 빗방울이 은은하게 떨어지고, 비단 등불(자시궁) 아래 정갈한 찻잔과 서책 스크롤이 놓여 있는 100% 아늑한 4K 힐링 국악 로파이 일러스트 배경. (인물 없음, 뿔 없음, 무속 요소 없음)";
-                          } else if (item.title.includes("한옥") || item.title.includes("북촌") || item.title.includes("카페")) {
-                            richKoPrompt = "비 내리는 밤, 고즈넉한 북촌 한옥 대청마루 툇마루. 처마 밑 빗소리와 함께 은은하게 빛나는 남산 서울타워 야경, 따뜻한 김이 올라오는 찻잔이 놓인 100% 아늑한 K-로파이 일러스트 배경. (인물 없음)";
-                          } else if (item.title.includes("모닥불") || item.title.includes("불멍") || item.title.includes("숲속")) {
-                            richKoPrompt = "별이 쏟아지는 밤, 깊은 산속 한옥 정자 마당에서 타닥타닥 타오르는 모닥불 불멍 배경. 모닥불 연기가 은은하게 밤하늘로 올라가는 아늑한 힐링 일러스트. (인물 없음)";
-                          }
+                          const richKoPrompt = `${item.title} 주제에 정확히 맞춘 고즈넉한 한국 명소 4K 로파이 감성 일러스트. 인물 없음, 삼각대 고정 카메라, 아늑한 조명, 자연스러운 환경 움직임, 고화질 루프.`;
                           setCustomKoreanPrompt(richKoPrompt);
                           handleSyncKoreanToEnglishPrompt(richKoPrompt);
                           fetchAiMusicPrompts(item.title);
@@ -2649,31 +2492,7 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Preset 8-Second Video Quick Selector Buttons */}
-            <div style={{ marginBottom: "14px", display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ display: "flex", gap: "8px" }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUserMediaUrl("/api/video/donggung_palace_rain_8s.mp4");
-                    setUserMediaType("video");
-                    setUserMediaName("동궁_심야_빗소리_8초_루프.mp4");
-                  }}
-                  style={{
-                    padding: "6px 12px",
-                    fontSize: "12px",
-                    fontWeight: "800",
-                    background: "rgba(0, 255, 102, 0.15)",
-                    border: "1px solid #00ff66",
-                    color: "#00ff66",
-                    borderRadius: "6px",
-                    cursor: "pointer"
-                  }}
-                >
-                  ▶ 8초 동궁 심야 빗소리 비디오 재생
-                </button>
-              </div>
-
+            <div style={{ marginBottom: "14px", display: "flex", justifyContent: "flex-end" }}>
               {userMediaUrl && (
                 <a
                   href={userMediaUrl}
@@ -2794,7 +2613,7 @@ export default function Home() {
                         } else {
                           throw new Error("Translation failed");
                         }
-                      } catch (err) {
+                      } catch {
                         const fixedConstitution = "perfect loop, seamless transition, first and last frame match exactly, static camera angle, locked tripod, no camera movement, 0% zoom-in, no pan, no tilt, no text, no watermark, no logo, NO grid lines, NO scanlines, NO diagonal streaks, clean crystal clear 4k detail, high quality, highly detailed, atmospheric K-illustration lofi aesthetic";
                         const combined = `${customKoreanPrompt}, ${fixedConstitution}`;
                         navigator.clipboard.writeText(combined);
@@ -2848,7 +2667,7 @@ export default function Home() {
                         });
                         if (res.ok) {
                           const data = await res.json();
-                          setVideoLog("Veo 비디오 생성 작업이 캐글 클라우드로 전송되었습니다! 폴링 중...");
+                          setVideoLog("Gemini Veo 비디오 생성 작업을 확인하고 있습니다...");
                           pollVideoStatus(data.operationName);
                         } else {
                           const err = await res.json();
@@ -2927,7 +2746,7 @@ export default function Home() {
                 disabled={!isApiConnected || isGeneratingVisualPrompts}
                 style={{ width: "100%", padding: "10px", fontSize: "13px", fontWeight: "700", opacity: !isApiConnected ? 0.5 : 1 }}
               >
-                {isGeneratingVisualPrompts ? "🤖 제미나이가 영문 프롬프트 기획 중..." : "🤖 AI 영문 비주얼 프롬프트 5개 뽑기 (Runway / Midjourney용)"}
+                {isGeneratingVisualPrompts ? "🤖 제미나이가 영문 프롬프트 기획 중..." : "🤖 AI 영문 비주얼 프롬프트 5개 뽑기"}
               </button>
 
               {visualPrompts.length > 0 && (
@@ -2978,10 +2797,10 @@ export default function Home() {
                           />
                         </div>
 
-                        {/* 이미지 프롬프트 (Midjourney 썸네일) */}
+                        {/* 이미지 생성 프롬프트 */}
                         <div>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "2px" }}>
-                            <label style={{ fontSize: "10px", color: "#888" }}>Midjourney 이미지 프롬프트 (En):</label>
+                            <label style={{ fontSize: "10px", color: "#888" }}>이미지 생성 프롬프트 (En):</label>
                             <button
                               type="button"
                               onClick={() => handleCopyPrompt(p.thumbEn || "", `v_img_${p.id}`)}
@@ -3002,7 +2821,7 @@ export default function Home() {
                           <textarea
                             value={p.thumbEn || ""}
                             onChange={(e) => handleUpdateVisualPrompt(p.id, "thumbEn", e.target.value)}
-                            placeholder="Midjourney용 영문 이미지 썸네일 프롬프트"
+                            placeholder="영문 이미지 썸네일 프롬프트"
                             rows={2}
                             style={{
                               width: "100%",
@@ -3018,10 +2837,10 @@ export default function Home() {
                           />
                         </div>
 
-                        {/* 비디오 루프 프롬프트 (Veo/Runway) */}
+                        {/* Veo 비디오 루프 프롬프트 */}
                         <div>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "2px" }}>
-                            <label style={{ fontSize: "10px", color: "#888" }}>Veo/Runway 비디오 루프 프롬프트 (En):</label>
+                            <label style={{ fontSize: "10px", color: "#888" }}>Google Veo 비디오 루프 프롬프트 (En):</label>
                             <button
                               type="button"
                               onClick={() => {
@@ -3046,7 +2865,7 @@ export default function Home() {
                           <textarea
                             value={p.videoPromptEn || p.promptEn || ""}
                             onChange={(e) => handleUpdateVisualPrompt(p.id, "videoPromptEn", e.target.value)}
-                            placeholder="Veo/Runway용 영문 비디오 루프 프롬프트"
+                            placeholder="Google Veo용 영문 비디오 루프 프롬프트"
                             rows={3}
                             style={{
                               width: "100%",
@@ -3350,7 +3169,7 @@ export default function Home() {
               <div style={{ fontSize: "12px", color: "#a1a1aa", fontWeight: "800", marginBottom: "2px" }}>
                 🎵 20곡 개별 지정 슬롯 (트랙 01 ~ 트랙 20 꽂기 & 프롬프트 복사):
               </div>
-              {sample20Tracks.map((track, idx) => {
+              {trackSlots.map((track, idx) => {
                 const trackNum = idx + 1;
                 const trackNoStr = String(trackNum).padStart(2, "0");
                 const sampleTrack = track;
@@ -3362,6 +3181,7 @@ export default function Home() {
                 const isPromptLocked = Boolean(currentJob?.locked);
                 const isJobQueued = currentJob?.status === "queued";
                 const isJobBusy = ["opening_gemini", "waiting_login", "selecting_music", "generating", "checking", "importing"].includes(currentJob?.status);
+                const hasCurrentPlan = Boolean(currentJob?.prompt || promptData?.promptEn);
 
                 const displayTitleKo = isPromptLocked ? (currentJob?.titleKo || promptData?.titleKo || promptData?.title || sampleTrack.titleKo) : studyLofiText(promptData?.titleKo || promptData?.title || sampleTrack.titleKo);
                 const displayTitleEn = isPromptLocked ? (currentJob?.title || promptData?.titleEn || sampleTrack.titleEn) : studyLofiText(promptData?.titleEn || sampleTrack.titleEn);
@@ -3473,15 +3293,12 @@ export default function Home() {
                         type="button"
                         onClick={() => {
                           if (isPromptLocked) return;
-                          setMusicPrompts((previous) => previous.filter((prompt) =>
-                            !(prompt.trackNumber === trackNum || prompt.id === trackNum)
-                          ));
                           setEditedTrackKoPrompts((previous) => {
                             const next = { ...previous };
                             delete next[trackNum];
                             return next;
                           });
-                          setGeminiNotice(`트랙 ${trackNoStr}을 기본 제목과 공부 집중용 기본 프롬프트로 복구했습니다.`);
+                          setGeminiNotice(`트랙 ${trackNoStr}을 현재 생성된 음악 기획으로 복구했습니다.`);
                         }}
                         disabled={isPromptLocked}
                         style={{
@@ -3497,17 +3314,21 @@ export default function Home() {
                           whiteSpace: "nowrap"
                         }}
                       >
-                        ↩️ 기본 프롬프트로 복구
+                        ↩️ 현재 기획으로 복구
                       </button>
 
                       <button
                         type="button"
                         onClick={() => {
-                          const lyria3PromptToCopy = currentJob?.prompt || studyLofiText(promptData?.promptEn || LYRIA3_MUSIC_PROMPTS[idx]);
-                          
+                          const lyria3PromptToCopy = currentJob?.prompt || studyLofiText(promptData?.promptEn);
+                          if (!lyria3PromptToCopy) {
+                            alert(`트랙 ${trackNoStr}의 현재 음악 기획이 없습니다. 먼저 음악 프롬프트 20곡을 생성해 주세요.`);
+                            return;
+                          }
                           handleCopyPrompt(lyria3PromptToCopy, `m_${trackNum}`);
                           alert(`✅ [${displayTitleEn}] 총감독님 전용 Lyria3 음악 프롬프트가 복사되었습니다!\n\n📋 복사된 프롬프트:\n"${lyria3PromptToCopy}"`);
                         }}
+                        disabled={!hasCurrentPlan}
                         style={{
                           padding: "4px 8px",
                           fontSize: "11px",
@@ -3516,7 +3337,8 @@ export default function Home() {
                           color: copiedPromptId === `m_${trackNum}` ? "#fff" : "#a1a1aa",
                           border: "1px solid #a1a1aa",
                           borderRadius: "4px",
-                          cursor: "pointer",
+                          cursor: hasCurrentPlan ? "pointer" : "not-allowed",
+                          opacity: hasCurrentPlan ? 1 : 0.45,
                           whiteSpace: "nowrap"
                         }}
                       >
@@ -3526,7 +3348,7 @@ export default function Home() {
                       <button
                         type="button"
                         onClick={() => handleStartGeminiMusic(trackNum, displayTitleEn)}
-                        disabled={!geminiBridgeConnected || isJobBusy}
+                        disabled={!geminiBridgeConnected || isJobBusy || !hasCurrentPlan}
                         style={{
                           padding: "4px 8px",
                           fontSize: "11px",
@@ -3535,8 +3357,8 @@ export default function Home() {
                           color: currentJob?.status === "error" ? "#fda4af" : "#67e8f9",
                           border: `1px solid ${currentJob?.status === "error" ? "#fb7185" : "#22d3ee"}`,
                           borderRadius: "4px",
-                          cursor: !geminiBridgeConnected || isJobBusy ? "not-allowed" : "pointer",
-                          opacity: !geminiBridgeConnected || isJobBusy ? 0.5 : 1,
+                          cursor: !geminiBridgeConnected || isJobBusy || !hasCurrentPlan ? "not-allowed" : "pointer",
+                          opacity: !geminiBridgeConnected || isJobBusy || !hasCurrentPlan ? 0.5 : 1,
                           whiteSpace: "nowrap"
                         }}
                       >
@@ -3589,7 +3411,8 @@ export default function Home() {
                         color: "#fff",
                         border: "1px solid var(--glass-border)",
                         borderRadius: "4px",
-                        cursor: "pointer",
+                          cursor: hasCurrentPlan ? "pointer" : "not-allowed",
+                          opacity: hasCurrentPlan ? 1 : 0.45,
                         whiteSpace: "nowrap"
                       }}>
                         📂 파일 꽂기
@@ -3603,7 +3426,7 @@ export default function Home() {
                                 trackNum,
                                 e.target.files[0],
                                 currentJob?.title || displayTitleEn,
-                                currentJob?.prompt || LYRIA3_MUSIC_PROMPTS[idx]
+                                currentJob?.prompt || promptData?.promptEn || ""
                               );
                             }
                           }}
@@ -4140,60 +3963,6 @@ export default function Home() {
         {/* Right Column: Console & Output */}
         <div style={{ display: "flex", flexDirection: "column", gap: "25px" }}>
 
-          {/* 구글 캐글(Kaggle) 렌더링 주엔진 가동 센터 */}
-          <div className="glass-panel" style={{ display: "flex", flexDirection: "column", gap: "12px", border: "1px solid var(--glass-border)", background: "var(--bg-secondary)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h2 style={{ fontSize: "16px", fontWeight: "800", display: "flex", alignItems: "center", gap: "8px", color: "var(--text-primary)", letterSpacing: "1px" }}>
-                <span>☁️</span> KAGGLE CLOUD ENGINE
-              </h2>
-              <span className="badge badge-success" style={{ fontSize: "10px" }}>주당 30시간 무료 GPU</span>
-            </div>
-            
-            <p style={{ fontSize: "12px", color: "var(--text-secondary)", lineHeight: "1.4" }}>
-              내 PC 리소스를 사용하지 않고 구글 캐글 GPU로 AI 비디오를 안전하게 생성합니다.
-            </p>
-
-            {/* 📊 Kaggle GPU Remaining Capacity Gauge */}
-            {(() => {
-              const totalSecs = typeof kaggleRemainingSeconds === "number" ? kaggleRemainingSeconds : 108000;
-              const hours = Math.floor(totalSecs / 3600);
-              const minutes = Math.floor((totalSecs % 3600) / 60);
-              const pct = ((totalSecs / 108000) * 100).toFixed(1);
-              return (
-                <div style={{ padding: "10px", background: "rgba(0, 0, 0, 0.3)", borderRadius: "8px", border: "1px solid var(--glass-border)" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--text-secondary)", marginBottom: "4px" }}>
-                    <span>📊 이번 주 남은 GPU 시간:</span>
-                    <span style={{ fontWeight: "800", color: "var(--text-primary)" }}>{hours}시간 {minutes}분 ({pct}%)</span>
-                  </div>
-                  <div style={{ width: "100%", height: "6px", background: "var(--bg-tertiary)", borderRadius: "3px", overflow: "hidden" }}>
-                    <div style={{ width: `${pct}%`, height: "100%", background: "var(--text-primary)", transition: "width 0.5s ease-out" }} />
-                  </div>
-                </div>
-              );
-            })()}
-
-            <button 
-              type="button"
-              className="btn-secondary" 
-              onClick={() => setShowKaggleGuide(true)}
-              style={{
-                padding: "12px",
-                fontSize: "13px",
-                fontWeight: "700",
-                width: "100%",
-                justifyContent: "center",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                background: "rgba(255, 255, 255, 0.05)",
-                color: "var(--text-primary)",
-                border: "1px solid var(--glass-border)"
-              }}
-            >
-              🌋 캐글 5초 가입 및 세팅 가이드 열기
-            </button>
-          </div>
-
           {/* Render Action Control Panel (Moved to Right Column directly above console) */}
           <div className="glass-panel" style={{ display: "flex", flexDirection: "column", gap: "12px", border: "1px solid var(--glass-border)", boxShadow: "0 0 20px rgba(161, 161, 170, 0.15)" }}>
             <h2 style={{ fontSize: "18px", fontWeight: "700", display: "flex", alignItems: "center", gap: "8px" }}>
@@ -4214,7 +3983,7 @@ export default function Home() {
               {isRendering ? "🎥 Synthesizing Audio & Video..." : "🚀 3단계: 최종 비디오 렌더링"}
             </button>
             <div style={{ fontSize: "11px", color: "var(--text-secondary)", textAlign: "center", marginTop: "-4px", marginBottom: "8px" }}>
-              Kaggle GPU 엔진을 원격 구동하여 1~3시간 분량 영상을 합성합니다.
+              현재 저장된 음악과 미디어를 사용해 이 컴퓨터에서 1~3시간 영상을 렌더링합니다.
             </div>
 
             {/* 📱 3-Track Batch YouTube Shorts Auto Generator & Sequential Uploader */}
@@ -4430,8 +4199,10 @@ export default function Home() {
         }}>
           {(() => {
             const trackNum = activeTrackModalIndex + 1;
-            const sampleTrack = sample20Tracks[activeTrackModalIndex];
-            const currentKo = editedTrackKoPrompts[trackNum] || sampleTrack.defaultPromptKo;
+            const trackSlot = trackSlots[activeTrackModalIndex];
+            const currentPlan = musicPrompts.find((prompt) => prompt.trackNumber === trackNum || prompt.id === trackNum);
+            const currentKo = editedTrackKoPrompts[trackNum] || currentPlan?.promptKo || trackSlot.defaultPromptKo;
+            const currentTitleKo = currentPlan?.titleKo || currentPlan?.title || trackSlot.titleKo;
             const lockedJob = geminiMusicProject?.jobs?.[String(trackNum)];
 
             return (
@@ -4450,7 +4221,7 @@ export default function Home() {
               }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid rgba(161, 161, 170, 0.3)", pb: "12px" }}>
                   <span style={{ fontSize: "16px", fontWeight: "900", color: "#a1a1aa", display: "flex", alignItems: "center", gap: "8px" }}>
-                    🔍 [한글 연출 확인 및 수정] - {sampleTrack.titleKo}
+                    🔍 [한글 연출 확인 및 수정] - {currentTitleKo}
                   </span>
                   <button
                     type="button"
@@ -4462,7 +4233,7 @@ export default function Home() {
                 </div>
 
                 <div style={{ fontSize: "12px", color: "var(--text-secondary)", lineHeight: "1.5" }}>
-                  📌 <strong>안내:</strong> 총감독님이 화면에서 읽고 수정하실 땐 <strong>한글 연출 문장 그대로</strong> 유지되며, 하단 [확정]을 누르시면 프롬프트 복사 시 <strong>Native 영문 제목({sampleTrack.titleEn})과 안전 결합</strong>되어 대입됩니다!
+                  📌 <strong>안내:</strong> 이 창은 화면에 표시할 한글 연출 설명만 수정합니다. Gemini에 보낼 고정 영문 프롬프트는 트랙의 현재 음악 기획에서 별도로 관리됩니다.
                 </div>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
@@ -4514,18 +4285,8 @@ export default function Home() {
                     type="button"
                     disabled={Boolean(lockedJob)}
                     onClick={() => {
-                      const cleanTitleSlug = sampleTrack.titleEn
-                        .replace(/^Track\s*\d+\s*:\s*/i, "")
-                        .replace(/[^\w\s]/g, "")
-                        .trim()
-                        .replace(/\s+/g, "_");
-                      const fixedNounTitle = `Track${trackNoStr}_${cleanTitleSlug}`;
-                      const bpmArr = [78, 76, 75, 74, 72, 71, 70, 69, 68, 67, 66, 65, 64, 63, 62, 61, 60, 59, 58, 58];
-                      const currentBpm = bpmArr[activeTrackModalIndex % 20];
-                      const fullPromptToCopy = `${fixedNounTitle}, 3-minute full length composition (180s duration), 70% Western Lo-Fi Chillhop + 30% Korean Instrument Fusion, ${currentBpm} BPM, 432Hz Solfeggio, Warm Reverb`;
-                      handleCopyPrompt(fullPromptToCopy, `m_${trackNum}`);
                       setActiveTrackModalIndex(null);
-                      alert(`✅ [${fixedNounTitle}] 연출이 [확정]되었습니다!\n고유 명사구 3분 프롬프트가 복사되었습니다!`);
+                      setGeminiNotice(`트랙 ${String(trackNum).padStart(2, "0")}의 한글 연출 설명을 저장했습니다.`);
                     }}
                     style={{
                       padding: "8px 24px",
@@ -4540,7 +4301,7 @@ export default function Home() {
                       boxShadow: "0 0 15px rgba(161, 161, 170, 0.6)"
                     }}
                   >
-                    ✅ [확정]
+                    ✅ 한글 설명 저장
                   </button>
                 </div>
               </div>
@@ -4549,127 +4310,6 @@ export default function Home() {
         </div>
       )}
 
-      {/* 💻 Kaggle 5-Second Sign-Up & Setup Guide Modal */}
-      {showKaggleGuide && (
-        <div style={{
-          position: "fixed",
-          inset: 0,
-          background: "rgba(0, 0, 0, 0.85)",
-          backdropFilter: "blur(8px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 9999,
-          padding: "20px"
-        }}>
-          <div className="glass-panel" style={{
-            width: "100%",
-            maxWidth: "600px",
-            background: "#121212",
-            border: "1px solid rgba(255, 255, 255, 0.1)",
-            borderRadius: "12px",
-            padding: "36px",
-            boxShadow: "0 25px 60px rgba(0, 0, 0, 0.8)",
-            position: "relative"
-          }}>
-            {/* Close Button */}
-            <button 
-              onClick={() => setShowKaggleGuide(false)}
-              style={{
-                position: "absolute",
-                top: "20px",
-                right: "20px",
-                background: "transparent",
-                border: "none",
-                color: "var(--text-secondary)",
-                fontSize: "20px",
-                cursor: "pointer"
-              }}
-            >
-              ✕
-            </button>
-
-            <h2 style={{ fontSize: "22px", fontWeight: "800", letterSpacing: "2px", color: "#ffffff", marginBottom: "8px", textTransform: "uppercase" }}>
-              구글 캐글(Kaggle) 5초 가이드 ☁️
-            </h2>
-            <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginBottom: "28px" }}>
-              내 컴퓨터의 리소스를 전혀 소모하지 않고, 구글 클라우드에서 AI 이미지를 렌더링하세요!
-            </p>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "18px", textAlign: "left", fontSize: "14px", color: "#e2e8f0" }}>
-              {/* Step 1 */}
-              <div style={{ display: "flex", gap: "12px" }}>
-                <span style={{ background: "var(--text-secondary)", color: "#ffffff", width: "24px", height: "24px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "12px", fontWeight: "800", flexShrink: 0 }}>1</span>
-                <div>
-                  <div style={{ fontWeight: "700", color: "#ffffff", marginBottom: "4px" }}>캐글 회원가입 (5초 소요)</div>
-                  <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginBottom: "6px" }}>
-                    구글 계정으로 즉시 무료 가입할 수 있습니다.
-                  </div>
-                  <a 
-                    href="https://www.kaggle.com" 
-                    target="_blank" 
-                    rel="noopener noreferrer" 
-                    className="btn-secondary" 
-                    style={{ padding: "6px 14px", fontSize: "11px", display: "inline-block", textDecoration: "none", textAlign: "center" }}
-                  >
-                    🔗 구글 캐글 사이트 이동
-                  </a>
-                </div>
-              </div>
-
-              {/* Step 2 */}
-              <div style={{ display: "flex", gap: "12px" }}>
-                <span style={{ background: "var(--text-secondary)", color: "#ffffff", width: "24px", height: "24px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "12px", fontWeight: "800", flexShrink: 0 }}>2</span>
-                <div>
-                  <div style={{ fontWeight: "700", color: "#ffffff", marginBottom: "4px" }}>무료 GPU(주당 30시간) 활성화</div>
-                  <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                    Kaggle 로그인 후 <b>Settings ➔ Phone Verification</b>을 완료하면 고성능 T4/P100 클라우드 GPU 자원이 즉시 100% 무료 개방됩니다!
-                  </div>
-                </div>
-              </div>
-
-              {/* Step 3 */}
-              <div style={{ display: "flex", gap: "12px" }}>
-                <span style={{ background: "var(--text-secondary)", color: "#ffffff", width: "24px", height: "24px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "12px", fontWeight: "800", flexShrink: 0 }}>3</span>
-                <div>
-                  <div style={{ fontWeight: "700", color: "#ffffff", marginBottom: "4px" }}>노트북 복제 & 구동</div>
-                  <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginBottom: "6px" }}>
-                    유튜브 영상 설명란의 한국어 캐글 공유 링크를 열어 <b>Copy & Edit</b> 버튼을 누른 뒤, 순서대로 재생 단추를 눌러 구동하세요.
-                  </div>
-                  <a 
-                    href="https://youtu.be/5DQLYQg1iLU" 
-                    target="_blank" 
-                    rel="noopener noreferrer" 
-                    className="btn-secondary" 
-                    style={{ padding: "6px 14px", fontSize: "11px", display: "inline-block", textDecoration: "none", textAlign: "center" }}
-                  >
-                    📺 유튜브 안내 영상 보기
-                  </a>
-                </div>
-              </div>
-
-              {/* Step 4 */}
-              <div style={{ display: "flex", gap: "12px" }}>
-                <span style={{ background: "var(--text-secondary)", color: "#ffffff", width: "24px", height: "24px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "12px", fontWeight: "800", flexShrink: 0 }}>4</span>
-                <div>
-                  <div style={{ fontWeight: "700", color: "#ffffff", marginBottom: "4px" }}>완성물 다운로드 & 스튜디오 보관</div>
-                  <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                    렌더링이 완료된 8초 비디오 및 이미지는 즉시 다운로드하거나 구글 드라이브로 복사하여 안전하게 보관하세요.
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <button 
-              onClick={() => setShowKaggleGuide(false)}
-              className="btn-primary" 
-              style={{ width: "100%", padding: "14px", marginTop: "28px" }}
-            >
-              가이드 확인 완료 (닫기)
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

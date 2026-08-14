@@ -12,7 +12,7 @@ class FFmpegHelper {
    */
   async checkFFmpeg() {
     return new Promise((resolve) => {
-      exec(`${this.ffmpegPath} -version`, (error, stdout) => {
+      exec(`${this.ffmpegPath} -version`, (error) => {
         if (error) {
           console.warn("FFmpeg not found in system PATH. Attempting to look for local binaries...");
           resolve(false);
@@ -56,7 +56,6 @@ class FFmpegHelper {
     ambientType, // 'rain', 'crackle', 'city', 'cafe', 'shaman', or 'none'
     ambientVolume = 0.12,
     audioEffect = "none", // 'none', 'slowed', 'bass'
-    enablePingPongLoop = true, // 1등 추천: 핑퐁 리버스 (0초->8초->0초) 무한 무절단 루프 엔진
     enableNeonDokkaebi = true, // 👹 오디오 반응형 네온 도깨비 스티커
     outputPath,
     onProgress, // callback(percentage)
@@ -76,18 +75,17 @@ class FFmpegHelper {
       onLog("Starting video rendering process (with 핑퐁 리버스 Seamless Loop Engine)...");
 
       // Calculate exact total duration to prevent infinite loops from hanging -shortest
-      let totalDuration = 3600; // default 1 hour fallback
+      let totalDuration = 0;
       let bgFrameCount = 200; // default 8s at 25fps fallback
       try {
         onLog("Calculating audio track durations via ffprobe...");
         const durations = await Promise.all(audioTracks.map(track => {
-          return new Promise((res) => {
+          return new Promise((res, rej) => {
             exec(`ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${track}"`, (err, stdout) => {
-              if (err) res(180);
-              else {
-                const val = parseFloat(stdout.trim());
-                res(isNaN(val) ? 180 : val);
-              }
+              if (err) return rej(new Error(`음악 길이를 읽지 못했습니다: ${path.basename(track)}`));
+              const val = parseFloat(stdout.trim());
+              if (!Number.isFinite(val) || val <= 0) return rej(new Error(`음악 길이가 올바르지 않습니다: ${path.basename(track)}`));
+              res(val);
             });
           });
         }));
@@ -110,17 +108,16 @@ class FFmpegHelper {
           onLog(`Background loop frame count: ${bgFrameCount}`);
         }
       } catch (durationErr) {
-        onLog(`Warning: Failed to parse durations, falling back to 3600s: ${durationErr.message}`);
+        return reject(durationErr);
       }
 
       // 1. Resolve ambient track path
       let ambientPath = null;
       if (ambientType && ambientType !== "none") {
-        const publicAudioDir = path.join(process.cwd(), "public", "audio");
+        const publicAudioDir = path.join(/* turbopackIgnore: true */ process.cwd(), "public", "audio");
         ambientPath = path.join(publicAudioDir, `${ambientType}.mp3`);
         
-        // Ensure ambient track exists, if not, write a dummy silence or fallback
-        if (!fs.existsSync(ambientPath)) {
+        if (!fs.existsSync(/* turbopackIgnore: true */ ambientPath)) {
           onLog(`Ambient sound "${ambientType}" not found at ${ambientPath}. Skipping ambient layer.`);
           ambientPath = null;
         }
@@ -130,14 +127,8 @@ class FFmpegHelper {
       let cmdInputs = [];
       
       // Ensure background image/video exists
-      if (!fs.existsSync(imagePath)) {
-        onLog(`Warning: Background visual at ${imagePath} not found. Falling back to default logo...`);
-        const defaultLogo = path.join(process.cwd(), "public", "dokkaebi_logo.png");
-        if (fs.existsSync(defaultLogo)) {
-          fs.copyFileSync(defaultLogo, imagePath);
-        } else {
-          return reject(new Error(`Background visual file not found: ${imagePath}`));
-        }
+      if (!fs.existsSync(/* turbopackIgnore: true */ imagePath)) {
+        return reject(new Error(`배경 미디어 파일을 찾지 못했습니다: ${imagePath}`));
       }
 
       // Input 0: Background Visual (Image, GIF, or Video Loop)
@@ -160,9 +151,9 @@ class FFmpegHelper {
       }
 
       // Optional Input: transparent 22-band reactive Dokkaebi sticker
-      const dokkaebiLogoPath = path.join(process.cwd(), "public", "dokkaebi_reactive_sticker.webm");
+      const dokkaebiLogoPath = path.join(/* turbopackIgnore: true */ process.cwd(), "public", "dokkaebi_reactive_sticker.webm");
       let dokkaebiInputIndex = -1;
-      if (fs.existsSync(dokkaebiLogoPath)) {
+      if (fs.existsSync(/* turbopackIgnore: true */ dokkaebiLogoPath)) {
         cmdInputs.push(`-stream_loop -1 -c:v libvpx-vp9 -i "${dokkaebiLogoPath}"`);
         dokkaebiInputIndex = 1 + audioTracks.length + (ambientPath ? 1 : 0);
       }
@@ -277,7 +268,8 @@ class FFmpegHelper {
       });
 
       proc.on("close", (code) => {
-        const fileCreatedSuccessfully = fs.existsSync(outputPath) && fs.statSync(outputPath).size > 100000;
+        const fileCreatedSuccessfully = fs.existsSync(/* turbopackIgnore: true */ outputPath)
+          && fs.statSync(/* turbopackIgnore: true */ outputPath).size > 100000;
 
         if (code === 0 && fileCreatedSuccessfully) {
           onProgress(100);
@@ -294,31 +286,31 @@ class FFmpegHelper {
    * Cuts and crops a 15-second vertical (9:16) Shorts video from a completed long-form video,
    * applying low-contrast analog color grain texture and an aesthetic lowercase hook text overlay.
    */
-  renderShortVideo({ longVideoPath, startTime, duration = 15, hookText = "", outputPath, onProgress, onLog }) {
+  renderShortVideo({ longVideoPath, startTime, duration = 15, outputPath, onProgress, onLog }) {
     return new Promise((resolve, reject) => {
       const fs = require("fs");
       const path = require("path");
 
-      if (!fs.existsSync(longVideoPath)) {
+      if (!fs.existsSync(/* turbopackIgnore: true */ longVideoPath)) {
         return reject(new Error(`Long-form video not found at ${longVideoPath}`));
       }
 
       // Ensure output directory exists
-      fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+      fs.mkdirSync(/* turbopackIgnore: true */ path.dirname(outputPath), { recursive: true });
 
       // Copy font file to project root for bulletproof relative path loading in FFmpeg
-      const localFontPath = path.join(process.cwd(), "arial.ttf");
-      if (!fs.existsSync(localFontPath)) {
+      const localFontPath = path.join(/* turbopackIgnore: true */ process.cwd(), "arial.ttf");
+      if (!fs.existsSync(/* turbopackIgnore: true */ localFontPath)) {
         try {
-          fs.copyFileSync("C:\\Windows\\Fonts\\arial.ttf", localFontPath);
+          fs.copyFileSync("C:\\Windows\\Fonts\\arial.ttf", /* turbopackIgnore: true */ localFontPath);
           onLog("Copied system Arial font to project root for FFmpeg relative path loading.");
         } catch (e) {
           onLog(`Warning: Failed to copy system font: ${e.message}`);
         }
       }
 
-      const logoPath = path.join(process.cwd(), "public", "dokkaebi_reactive_sticker.webm");
-      const hasLogo = fs.existsSync(logoPath);
+      const logoPath = path.join(/* turbopackIgnore: true */ process.cwd(), "public", "dokkaebi_reactive_sticker.webm");
+      const hasLogo = fs.existsSync(/* turbopackIgnore: true */ logoPath);
 
       let cmd;
       if (hasLogo) {
@@ -391,7 +383,8 @@ class FFmpegHelper {
       });
 
       proc.on("close", (code) => {
-        const fileCreatedSuccessfully = fs.existsSync(outputPath) && fs.statSync(outputPath).size > 10000;
+        const fileCreatedSuccessfully = fs.existsSync(/* turbopackIgnore: true */ outputPath)
+          && fs.statSync(/* turbopackIgnore: true */ outputPath).size > 10000;
         if (code === 0 && fileCreatedSuccessfully) {
           onProgress(100);
           onLog(`Shorts video successfully created at ${outputPath}`);

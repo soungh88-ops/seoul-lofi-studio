@@ -1,36 +1,29 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Seoul Lofi Studio
 
-## Getting Started
+로컬에서 음악 트랙 관리, 영상 렌더링, 쇼츠 생성, YouTube 업로드를 처리하는 Next.js 스튜디오입니다.
 
-First, run the development server:
+## 실행
 
-```bash
+```powershell
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+브라우저에서 `http://localhost:8080`을 엽니다.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## 필수 로컬 도구
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Node.js
+- FFmpeg 및 FFprobe
+- Gemini 음악 브리지 Chrome 확장 프로그램: `extension/`
 
-## Learn More
+## 데이터 보존
 
-To learn more about Next.js, take a look at the following resources:
+생성된 음악, 영상, 작업 상태와 로그인 토큰은 로컬 전용이며 Git에 올리지 않습니다.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- 음악: `public/audio/`
+- 영상: `public/videos/`, `output/`
+- 작업 상태: `output/`
+- 인증 정보: `.env.local`, `tokens.json`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+렌더링은 현재 트랙 목록에 실제로 저장된 음악만 사용합니다. 누락된 트랙을 예전 파일이나 샘플 음악으로 자동 대체하지 않습니다.

@@ -1,75 +1,29 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { exec } from "child_process";
-// Next.js hot-reload cache buster: 2026-08-04T11:32:00
 const ffmpegHelper = require("@/utils/ffmpeg-helper");
 const geminiHelper = require("@/utils/gemini");
-import { aiVideoHelper } from "@/utils/ai-video";
-
-// Helper to download a URL to a local file
-async function downloadFile(url, destPath) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Failed to fetch ${url}: ${response.statusText}`);
-  const arrayBuffer = await response.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-  fs.writeFileSync(destPath, buffer);
-}
-
-// Fetch real, high-quality Lofi Chillhop & Korean aesthetic MP3 audio tracks
-async function generateSynthesizedTrack(outputPath, duration = 30, index = 0) {
-  // Real royalty-free Lofi MP3 track CDN URLs
-  const realLofiTracks = [
-    "https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf07a.mp3?filename=lofi-study-112191.mp3",
-    "https://cdn.pixabay.com/download/audio/2022/01/18/audio_d0a13f69d2.mp3?filename=chill-lofi-song-8444.mp3",
-    "https://cdn.pixabay.com/download/audio/2022/03/15/audio_c8c8a77d54.mp3?filename=lofi-hip-hop-10332.mp3"
-  ];
-  const targetUrl = realLofiTracks[index % realLofiTracks.length];
-  
-  try {
-    // Attempt to download genuine high-quality Lofi MP3 track
-    await downloadFile(targetUrl, outputPath);
-  } catch (err) {
-    console.error("Failed to download real Lofi MP3 track, synthesizing pentatonic chord fallback:", err.message);
-    // Offline fallback: pentatonic Korean chord
-    const cmd = `ffmpeg -f lavfi -i "aevalsrc=(sin(2*PI*293.66*t)+sin(2*PI*329.63*t)+sin(2*PI*392.00*t)+sin(2*PI*440.00*t)+sin(2*PI*493.88*t))/5:d=${duration}" -af "apulsator=hz=0.3:amount=0.5,tremolo=f=4:d=0.3" -y "${outputPath}"`;
-    await new Promise((resolve, reject) => {
-      exec(cmd, (error) => (error ? reject(error) : resolve(outputPath)));
-    });
-  }
-}
-
-// Generate simple white noise / rain sound using FFmpeg if no ambient file exists
-function generateSynthesizedAmbient(outputPath, duration = 60) {
-  return new Promise((resolve, reject) => {
-    // Generates pink noise (sounds like rain/wind)
-    const cmd = `ffmpeg -f lavfi -i "anoisesrc=d=${duration}:color=pink" -y "${outputPath}"`;
-    exec(cmd, (error) => {
-      if (error) reject(error);
-      else resolve(outputPath);
-    });
-  });
-}
 
 export async function POST(request) {
-  const outputDir = path.join(process.cwd(), "output");
+  const outputDir = path.join(/* turbopackIgnore: true */ process.cwd(), "output");
   const tempDir = path.join(outputDir, "temp");
-  const publicAudioDir = path.join(process.cwd(), "public", "audio");
   const statusPath = path.join(outputDir, "status.json");
 
   // 1. Ensure directories exist
-  [outputDir, tempDir, publicAudioDir].forEach((dir) => {
+  [outputDir, tempDir].forEach((dir) => {
     try {
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      if (!fs.existsSync(/* turbopackIgnore: true */ dir)) {
+        fs.mkdirSync(/* turbopackIgnore: true */ dir, { recursive: true });
+      }
     } catch (e) {
       console.warn("Failed to create folder on read-only system:", e.message);
     }
   });
 
   // 2. Clear any old status file to prepare for new render
-  if (fs.existsSync(statusPath)) {
+  if (fs.existsSync(/* turbopackIgnore: true */ statusPath)) {
     try {
-      fs.unlinkSync(statusPath);
+      fs.unlinkSync(/* turbopackIgnore: true */ statusPath);
     } catch (e) {
       console.warn("Failed to delete status file on read-only system:", e.message);
     }
@@ -144,8 +98,8 @@ export async function POST(request) {
               "id": 1,
               "title": "후보 1: [Korean Title]",
               "prompt": "[Korean thumbnail description]",
-              "promptEn": "[English static image prompt for Midjourney: 4k cinematic lofi anime aesthetic, aspect ratio 16:9]",
-              "videoPromptEn": "[English video loop prompt for Runway: A seamless loop video, static locked-off camera, NO camera movement, NO zoom, cozy cyber-shamanism lofi room, [character/action details], soft rain falling outside, neon lights reflecting on wet streets of futuristic Seoul, warm ambient lighting, 4k resolution, smooth motion, perfect repeating loop]"
+              "promptEn": "[English static image prompt: 4k cinematic lofi anime aesthetic, aspect ratio 16:9]",
+              "videoPromptEn": "[English video loop prompt for Google Veo: A seamless loop video, static locked-off camera, NO camera movement, NO zoom, [theme-specific scene and action details], warm ambient lighting, 4k resolution, smooth motion, perfect repeating loop]"
             }
             ... (exactly 5 candidates)
           ],
@@ -193,9 +147,9 @@ export async function POST(request) {
   const initialStatus = {
     status: "rendering",
     progress: 0,
-    log: "Starting Kaggle Cloud Rendering System...\n"
+    log: "로컬 FFmpeg 렌더링을 준비하고 있습니다.\n"
   };
-  fs.writeFileSync(statusPath, JSON.stringify(initialStatus, null, 2), "utf-8");
+  fs.writeFileSync(/* turbopackIgnore: true */ statusPath, JSON.stringify(initialStatus, null, 2), "utf-8");
 
   // Asynchronous background execution
   (async () => {
@@ -211,8 +165,8 @@ export async function POST(request) {
         log: logs.join("\n")
       };
       try {
-        fs.writeFileSync(statusPath, JSON.stringify(currentStatus, null, 2), "utf-8");
-      } catch (e) {}
+        fs.writeFileSync(/* turbopackIgnore: true */ statusPath, JSON.stringify(currentStatus, null, 2), "utf-8");
+      } catch {}
     };
 
     try {
@@ -226,8 +180,6 @@ export async function POST(request) {
       for (let i = 0; i < totalTracks; i++) {
         const trackNum = i + 1;
         const numStr = String(trackNum).padStart(2, "0");
-        const diskPath = path.join(process.cwd(), "public", "audio", `custom_track_${numStr}.mp3`);
-
         const customItem = customTracks[trackNum] || customTracks[String(trackNum)] || customTracks[i];
         let customUrl = null;
         if (typeof customItem === "string") {
@@ -236,30 +188,23 @@ export async function POST(request) {
           customUrl = customItem.url || customItem.data;
         }
 
-        if (fs.existsSync(diskPath)) {
-          resolvedAudioPaths.push(diskPath);
-        } else if (customUrl && typeof customUrl === "string" && customUrl.startsWith("data:audio")) {
+        if (customUrl && typeof customUrl === "string" && customUrl.startsWith("data:audio")) {
           const base64Clean = customUrl.replace(/^data:audio\/[a-zA-Z0-9]+;base64,/, "");
-          fs.writeFileSync(diskPath, Buffer.from(base64Clean, "base64"));
-          resolvedAudioPaths.push(diskPath);
+          const temporaryAudioPath = path.join(tempDir, `track_${numStr}_${Date.now()}.mp3`);
+          fs.writeFileSync(/* turbopackIgnore: true */ temporaryAudioPath, Buffer.from(base64Clean, "base64"));
+          resolvedAudioPaths.push(temporaryAudioPath);
         } else if (customUrl && typeof customUrl === "string" && customUrl.startsWith("http")) {
           resolvedAudioPaths.push(customUrl);
         } else if (customUrl && typeof customUrl === "string" && customUrl.startsWith("/audio/")) {
           const relativeAudioPath = decodeURIComponent(customUrl.slice("/audio/".length));
-          const audioRoot = path.resolve(process.cwd(), "public", "audio");
+          const audioRoot = path.resolve(/* turbopackIgnore: true */ process.cwd(), "public", "audio");
           const localAudioPath = path.resolve(audioRoot, relativeAudioPath);
-          if (!localAudioPath.startsWith(`${audioRoot}${path.sep}`) || !fs.existsSync(localAudioPath)) {
+          if (!localAudioPath.startsWith(`${audioRoot}${path.sep}`) || !fs.existsSync(/* turbopackIgnore: true */ localAudioPath)) {
             throw new Error(`트랙 ${numStr} 실제 음악 파일을 찾지 못했습니다: ${customUrl}`);
           }
           resolvedAudioPaths.push(localAudioPath);
-        } else if (customItem) {
-          throw new Error(`트랙 ${numStr}의 저장 주소를 로컬 음악 파일로 연결하지 못했습니다.`);
         } else {
-          const sampleMp3 = path.join(process.cwd(), "public", "audio", `sample_track_${(i % 3) + 1}.mp3`);
-          if (!fs.existsSync(sampleMp3)) {
-            await generateSynthesizedTrack(sampleMp3, 180, i);
-          }
-          resolvedAudioPaths.push(sampleMp3);
+          throw new Error(`트랙 ${numStr}의 현재 음악 파일이 없습니다. 트랙을 넣은 뒤 다시 렌더링해 주세요.`);
         }
       }
 
@@ -272,10 +217,8 @@ export async function POST(request) {
         }
       }
 
-      // Determine local visual background video
-      const defaultVideo = path.join(process.cwd(), "public", "videos", "donggung_palace_rain_8s.mp4");
-      const defaultImage = path.join(process.cwd(), "public", "donggung_palace_rain_master.jpg");
-      let bgVisualPath = fs.existsSync(defaultVideo) ? defaultVideo : defaultImage;
+      // Resolve only the visual explicitly selected for this render.
+      let bgVisualPath = null;
 
       if (customVisualUrl && typeof customVisualUrl === "string") {
         if (customVisualUrl.startsWith("data:")) {
@@ -285,19 +228,35 @@ export async function POST(request) {
             if (ext === "quicktime") ext = "mov";
             const base64Data = customVisualUrl.replace(/^data:(video|image)\/[a-zA-Z0-9+]+;base64,/, "");
             const tempFileName = `temp_visual_${Date.now()}.${ext}`;
-            const tempDir = path.join(process.cwd(), "output", "temp");
-            fs.mkdirSync(tempDir, { recursive: true });
+            fs.mkdirSync(/* turbopackIgnore: true */ tempDir, { recursive: true });
             const tempFilePath = path.join(tempDir, tempFileName);
-            fs.writeFileSync(tempFilePath, Buffer.from(base64Data, "base64"));
+            fs.writeFileSync(/* turbopackIgnore: true */ tempFilePath, Buffer.from(base64Data, "base64"));
             bgVisualPath = tempFilePath;
           }
         } else if (customVisualUrl.startsWith("/api/video/")) {
-          const assetName = customVisualUrl.split("/").pop();
-          const localAssetPath = path.join(process.cwd(), "public", "videos", assetName);
-          if (fs.existsSync(localAssetPath)) {
-            bgVisualPath = localAssetPath;
-          }
+          const assetName = path.basename(decodeURIComponent(customVisualUrl.split("/").pop()));
+          const publicAssetPath = path.join(/* turbopackIgnore: true */ process.cwd(), "public", "videos", assetName);
+          const outputAssetPath = path.join(/* turbopackIgnore: true */ process.cwd(), "output", assetName);
+          if (fs.existsSync(/* turbopackIgnore: true */ publicAssetPath)) bgVisualPath = publicAssetPath;
+          else if (fs.existsSync(/* turbopackIgnore: true */ outputAssetPath)) bgVisualPath = outputAssetPath;
+        } else if (customVisualUrl.startsWith("/videos/")) {
+          const assetName = path.basename(decodeURIComponent(customVisualUrl.split("/").pop()));
+          const publicAssetPath = path.join(/* turbopackIgnore: true */ process.cwd(), "public", "videos", assetName);
+          if (fs.existsSync(/* turbopackIgnore: true */ publicAssetPath)) bgVisualPath = publicAssetPath;
+        } else if (/^https?:\/\//i.test(customVisualUrl)) {
+          const response = await fetch(customVisualUrl, { cache: "no-store" });
+          if (!response.ok) throw new Error(`선택한 비디오 다운로드 실패 (${response.status})`);
+          const buffer = Buffer.from(await response.arrayBuffer());
+          if (buffer.length > 500 * 1024 * 1024) throw new Error("선택한 비디오가 500MB를 초과합니다.");
+          const extension = response.headers.get("content-type")?.includes("webm") ? "webm" : "mp4";
+          const tempFilePath = path.join(tempDir, `remote_visual_${Date.now()}.${extension}`);
+          fs.writeFileSync(/* turbopackIgnore: true */ tempFilePath, buffer);
+          bgVisualPath = tempFilePath;
         }
+      }
+
+      if (!bgVisualPath || !fs.existsSync(/* turbopackIgnore: true */ bgVisualPath)) {
+        throw new Error("현재 렌더링에 사용할 비디오 또는 이미지가 없습니다. 미디어 파일을 먼저 선택해 주세요.");
       }
 
       const outputFileName = `Seoul_Lofi_${Date.now()}.mp4`;
@@ -320,9 +279,9 @@ export async function POST(request) {
       });
 
       // Copy finished MP4 to public/videos/ for 100% instant native webview streaming
-      const publicVideoPath = path.join(process.cwd(), "public", "videos", outputFileName);
+      const publicVideoPath = path.join(/* turbopackIgnore: true */ process.cwd(), "public", "videos", outputFileName);
       try {
-        fs.copyFileSync(finalMp4Path, publicVideoPath);
+        fs.copyFileSync(/* turbopackIgnore: true */ finalMp4Path, /* turbopackIgnore: true */ publicVideoPath);
       } catch (e) {
         console.warn("Failed to copy to public/videos:", e);
       }
@@ -334,15 +293,15 @@ export async function POST(request) {
         videoName: outputFileName,
         log: logs.join("\n")
       };
-      fs.writeFileSync(statusPath, JSON.stringify(finalStatus, null, 2), "utf-8");
+      fs.writeFileSync(/* turbopackIgnore: true */ statusPath, JSON.stringify(finalStatus, null, 2), "utf-8");
 
       // Save to library file
       const libraryPath = path.join(outputDir, "library.json");
       let library = [];
-      if (fs.existsSync(libraryPath)) {
+      if (fs.existsSync(/* turbopackIgnore: true */ libraryPath)) {
         try {
-          library = JSON.parse(fs.readFileSync(libraryPath, "utf-8"));
-        } catch (e) {
+          library = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ libraryPath, "utf-8"));
+        } catch {
           library = [];
         }
       }
@@ -364,21 +323,21 @@ export async function POST(request) {
       } else {
         library.unshift(newEntry);
       }
-      fs.writeFileSync(libraryPath, JSON.stringify(library, null, 2), "utf-8");
+      fs.writeFileSync(/* turbopackIgnore: true */ libraryPath, JSON.stringify(library, null, 2), "utf-8");
 
     } catch (error) {
-      log(`Error during Kaggle execution: ${error.message}`);
+      log(`로컬 렌더링 오류: ${error.message}`);
       const errStatus = {
         status: "error",
         progress: 0,
         log: logs.join("\n") + `\nFatal Error: ${error.message}`
       };
-      fs.writeFileSync(statusPath, JSON.stringify(errStatus, null, 2), "utf-8");
+      fs.writeFileSync(/* turbopackIgnore: true */ statusPath, JSON.stringify(errStatus, null, 2), "utf-8");
     }
   })();
 
   return NextResponse.json({
     success: true,
-    message: "Kaggle rendering job successfully queued in background."
+    message: "로컬 렌더링 작업을 시작했습니다."
   });
 }

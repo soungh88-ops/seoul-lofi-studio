@@ -13,7 +13,7 @@
 
 ## 저장 규칙
 
-- 실제 이름: `Track_01_Midnight_Donggung_Palace_Prelude.mp3`
+- 실제 이름: `Track_01_Current_Project_Study_Rain.mp3`
 - 사이트 슬롯은 트랙 번호 + 작업 ID + 보안 토큰이 모두 일치할 때만 파일을 받습니다.
 - 재생성은 같은 트랙만 교체합니다.
 - 새 작업을 시작할 때 사이트 작업 음원과 이 확장 프로그램이 기록한 다운로드를 함께 정리할 수 있습니다.

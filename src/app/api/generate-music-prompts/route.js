@@ -93,37 +93,31 @@ export async function POST(request) {
       }
     );
 
-    if (apiRes.ok) {
-      const data = await apiRes.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
-      const cleanJson = rawText.replace(/^```json/, "").replace(/```$/, "").trim();
-      const parsed = JSON.parse(cleanJson);
-
-      if (Array.isArray(parsed.musicPrompts) && parsed.musicPrompts.length === 20) {
-        const musicPrompts = parsed.musicPrompts.map((item, index) => ({
-          ...item,
-          trackNumber: index + 1,
-          titleKo: String(item.titleKo || item.title || "").trim(),
-          titleEn: String(item.titleEn || "").trim()
-        }));
-        if (musicPrompts.every((item) => item.titleKo && item.titleEn)) {
-          return NextResponse.json({ musicPrompts });
-        }
-      }
+    const data = await apiRes.json();
+    if (!apiRes.ok) {
+      return NextResponse.json(
+        { error: data.error?.message || `Gemini 음악 기획 실패 (${apiRes.status})` },
+        { status: apiRes.status }
+      );
     }
 
-    // Fallback 20 prompts generator if needed
-    const fallbackPrompts = Array.from({ length: 20 }, (_, i) => ({
-      trackNumber: i + 1,
-      titleKo: `트랙 ${String(i + 1).padStart(2, "0")}: ${topic} - 감성 로파이 파트 ${i + 1}`,
-      titleEn: `Track ${String(i + 1).padStart(2, "0")}: Korean Study Lofi Part ${i + 1}`,
-      bpm: `${68 + (i % 8)} BPM`,
-      mood: "Cozy Korean Night",
-      promptKo: `${topic} 주제에 맞춘 ${68 + (i % 8)} BPM 가야금 & 단소 빗소리 432Hz 로파이 음원 트랙 ${i + 1}`,
-      promptEn: `Korean Lofi track ${i + 1}, ${topic} vibe, Gayageum melody, Danso flute, 432Hz solfeggio tuning, vinyl crackle rain ASMR, ${68 + (i % 8)} BPM, relaxing lofi chillhop`
-    }));
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+    const cleanJson = rawText.replace(/^```json/, "").replace(/```$/, "").trim();
+    const parsed = JSON.parse(cleanJson);
+    if (!Array.isArray(parsed.musicPrompts) || parsed.musicPrompts.length !== 20) {
+      throw new Error("Gemini가 정확히 20개의 음악 기획을 반환하지 않았습니다.");
+    }
 
-    return NextResponse.json({ musicPrompts: fallbackPrompts });
+    const musicPrompts = parsed.musicPrompts.map((item, index) => ({
+      ...item,
+      trackNumber: index + 1,
+      titleKo: String(item.titleKo || item.title || "").trim(),
+      titleEn: String(item.titleEn || "").trim()
+    }));
+    if (!musicPrompts.every((item) => item.titleKo && item.titleEn)) {
+      throw new Error("Gemini 음악 기획에 한글 제목 또는 영문 번역 제목이 빠져 있습니다.");
+    }
+    return NextResponse.json({ musicPrompts });
   } catch (error) {
     console.error("Failed to generate music prompts:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });

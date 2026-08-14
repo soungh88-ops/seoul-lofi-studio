@@ -23,7 +23,7 @@ test("locks a track, rejects mismatches, renames the actual file, replaces it, a
   const project = server.readMusicProject();
   assert.ok(project.id.startsWith("music_"));
 
-  const title = "Track 01: Midnight Donggung / Palace Prelude";
+  const title = "Track 01: Current Project Study Rain";
   const prompt = "locked music prompt";
   const firstJob = {
     trackNum: 1,
@@ -39,7 +39,7 @@ test("locks a track, rejects mismatches, renames the actual file, replaces it, a
 
   assert.throws(
     () => server.reserveMusicJob({ ...firstJob, jobId: "job-changed", title: "Different title" }),
-    /현재 트랙 01 생성이 진행 중/
+    /이미 잠긴 트랙의 제목이나 프롬프트는 변경할 수 없습니다/
   );
 
   assert.throws(
@@ -61,7 +61,7 @@ test("locks a track, rejects mismatches, renames the actual file, replaces it, a
     duration: 180,
     buffer: Buffer.alloc(64 * 1024, 1)
   });
-  assert.equal(firstTrack.name, "Track_01_Midnight_Donggung_Palace_Prelude.mp3");
+  assert.equal(firstTrack.name, "Track_01_Current_Project_Study_Rain.mp3");
   assert.equal(firstTrack.trackNum, 1);
   assert.ok(fs.existsSync(path.join(isolatedProject, "public", "audio", firstTrack.fileName)));
 
@@ -80,7 +80,7 @@ test("locks a track, rejects mismatches, renames the actual file, replaces it, a
     duration: 181,
     buffer: Buffer.alloc(96 * 1024, 2)
   });
-  assert.equal(replacement.name, "Track_01_Midnight_Donggung_Palace_Prelude.wav");
+  assert.equal(replacement.name, "Track_01_Current_Project_Study_Rain.wav");
   assert.equal(Object.keys(server.readTrackManifest()).length, 1);
   assert.ok(!fs.existsSync(path.join(isolatedProject, "public", "audio", firstTrack.fileName)));
 
@@ -92,17 +92,23 @@ test("locks a track, rejects mismatches, renames the actual file, replaces it, a
     prompt: "second prompt",
     targetFileName: "Track_02_Locked_Track.mp3"
   });
-  assert.throws(
-    () => server.reserveMusicJob({
-      trackNum: 3,
-      jobId: "must-reject",
-      jobToken: "third-secret",
-      title: "Track 03: Reject",
-      prompt: "third prompt",
-      targetFileName: "Track_03_Reject.mp3"
-    }),
-    /현재 트랙 02 생성이 진행 중/
-  );
+  const thirdJob = server.reserveMusicJob({
+    trackNum: 3,
+    jobId: "must-not-be-blocked",
+    jobToken: "third-secret",
+    title: "Track 03: Continue",
+    prompt: "third prompt",
+    targetFileName: "Track_03_Continue.mp3"
+  });
+  assert.equal(thirdJob.status, "queued");
+  assert.equal(server.readMusicProject().jobs["2"].status, "skipped");
+  const ignoredLateStatus = server.updateMusicJob({
+    trackNum: 2,
+    jobId: "active-two",
+    jobToken: "active-secret",
+    status: "generating"
+  });
+  assert.equal(ignoredLateStatus.status, "skipped");
 
   const reset = server.resetMusicProject();
   assert.notEqual(reset.project.id, project.id);

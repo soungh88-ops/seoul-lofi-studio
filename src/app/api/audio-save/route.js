@@ -22,7 +22,7 @@ function readManifest() {
     try {
       const content = fs.readFileSync(MANIFEST_PATH, "utf-8");
       return JSON.parse(content);
-    } catch (e) {
+    } catch {
       return {};
     }
   }
@@ -166,7 +166,7 @@ export async function DELETE(request) {
         const filePath = path.resolve(AUDIO_DIR, fileName);
         const audioRoot = path.resolve(AUDIO_DIR);
         if (filePath.startsWith(`${audioRoot}${path.sep}`) && fs.existsSync(filePath)) {
-          try { fs.unlinkSync(filePath); } catch (e) {}
+          try { fs.unlinkSync(filePath); } catch {}
         }
       }
       delete manifest[String(normalizedTrackNum)];
